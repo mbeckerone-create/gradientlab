@@ -8,6 +8,15 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.7.0 · 2026-11-29
+
+- **Welcome screen on every launch** with two choices:
+  - **Start a gradient** pushes down a Project settings panel with canvas size, an optional seed (just a number, no Apply button) and an optional palette. No palette and no seed starts a blank canvas; a seed alone gives free colours; a palette colours the points.
+  - **Start a palette** opens the Palette Maker.
+  - **Continue** returns to your last project, and **Mesh Library** opens the presets.
+- **Library is renamed Mesh Library,** since it holds mesh presets.
+- **Dark and light mode toggle** (sun or moon) in the top bar and on the welcome screen. Your choice is saved in the browser and comes back on relaunch. Until you pick one, it follows your system setting.
+
 ## 1.6.0 · 2026-11-29
 
 - Every section in the Layers panel, Colour tab and Effects tab folds open and closed, and most start closed. Motion and Vector sections fold too.

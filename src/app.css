@@ -535,3 +535,53 @@ body.maker-on .app { visibility: hidden; }
 .mk-cellhex { font: 500 12px var(--mono); transition: font-size 560ms cubic-bezier(.65, 0, .25, 1); }
 .mk-main.bars .mk-cellhex { font-size: 15px; }
 .mk-stepcell.sel { box-shadow: inset 0 -3px 0 currentColor; }
+
+/* ── Welcome screen (v1.7) ── */
+.welcome { position: fixed; inset: 0; z-index: 70; overflow-y: auto; display: grid; place-items: start center; padding: max(32px, 7dvh) max(16px, env(safe-area-inset-left, 0px)) 48px max(16px, env(safe-area-inset-right, 0px));
+  background:
+    radial-gradient(60% 50% at 18% 12%, color-mix(in oklch, oklch(0.62 0.17 320) 26%, transparent), transparent 70%),
+    radial-gradient(55% 45% at 85% 90%, color-mix(in oklch, oklch(0.7 0.15 60) 22%, transparent), transparent 70%),
+    var(--s0);
+  opacity: 0; transition: opacity 240ms var(--ease); }
+.welcome.in { opacity: 1; }
+.wl { width: min(760px, 100%); display: flex; flex-direction: column; gap: 16px; transform: translateY(10px); transition: transform 420ms var(--ease); }
+.welcome.in .wl { transform: none; }
+.wl-brand { display: flex; align-items: center; gap: 10px; }
+.wl-brand b { font-weight: 600; }
+.wl-theme { gap: 6px; }
+.wl h1 { margin: 18px 0 0; font-size: clamp(34px, 6vw, 52px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.wl-lede { margin: 0; color: var(--fg2); font-size: 16px; }
+.wl-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+/* choice card: r 18 / border 1 / pad 8 → preview r 9 */
+.wl-choice { display: flex; flex-direction: column; gap: 12px; padding: 8px 8px 14px; border-radius: 18px; border: var(--b) solid var(--line2); background: var(--s1); text-align: left; transition: border-color var(--t) var(--ease), transform var(--t) var(--ease), box-shadow var(--t) var(--ease); }
+.wl-choice:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+.wl-choice.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.wl-prev { display: block; height: 150px; border-radius: 9px; background-size: cover; background-position: center; box-shadow: 0 0 0 1px var(--line) inset; }
+.wl-bars { display: flex; overflow: hidden; }
+.wl-bars i { flex: 1; }
+.wl-txt { display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
+.wl-txt b { font-size: 16px; font-weight: 600; }
+.wl-txt small { color: var(--fg2); font-size: 12.5px; }
+.wl.picked .wl-choice:not(.on) { opacity: .55; }
+/* push-down: 0fr → 1fr opens the settings and moves everything below it down */
+.wl-settings { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 480ms cubic-bezier(.65, 0, .25, 1); }
+.wl-settings.open { grid-template-rows: 1fr; }
+.wl-settings-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; opacity: 0; transform: translateY(-8px); transition: opacity 320ms var(--ease) 80ms, transform 420ms var(--ease); }
+.wl-settings.open .wl-settings-inner { opacity: 1; transform: none; padding: 16px; border-radius: 18px; border: var(--b) solid var(--line2); background: var(--s1); margin-top: 4px; }
+.wl-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wl-sec-title { font-size: 17px; font-weight: 600; }
+.wl-sec .glabel { display: flex; align-items: center; }
+.wl-sizes { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.wl-sizes .size-card { padding: 10px 4px 8px; }
+.wl-sizes .size-card .shape { height: 36px; }
+.wl-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; }
+.wl-strip { height: 30px; border-radius: var(--r-ctl); box-shadow: 0 0 0 1px var(--line2) inset; }
+.wl-strip.empty { display: grid; place-items: center; font-size: 12px; color: var(--fg3); border: var(--b) dashed var(--line2); box-shadow: none; }
+.wl-foot { display: flex; align-items: center; gap: 8px; }
+.wl-links { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 4px; }
+@media (max-width: 640px) {
+  .wl-choices, .wl-two { grid-template-columns: minmax(0, 1fr); }
+  .wl-prev { height: 110px; }
+}
+.wl-brand .grow { flex: 1; }
+.grow { flex: 1; }
