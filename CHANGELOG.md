@@ -17,6 +17,7 @@ The version lives in `VERSION`. `bash build.sh` stamps it into the app, which sh
   - Each keyframe has its own ease to the next: Smooth, Linear, Ease in, Ease out, Spring, Bounce or Hold. Padding sets how long Smooth and the eases take, and Dampening sets how fast Spring settles. A small curve previews the ease.
   - Loop back to the first keyframe keeps the clip seamless.
   - Outside Motion, moving a keyed point moves its whole animation.
+- **Magnet slider** under Arrange points, next to Blend. It pulls Mesh points toward each other like metaballs: shapes stretch to reach their neighbours, form necks, then fuse into one blob. It plays in Motion and video exports. SVG export can't carry it.
 - **New movements:** Wander, Breathe, Wave, Orbit and Spin, plus a Speed setting (1–4 cycles per clip). They all stay seamless.
 - **Loop is now Clip:** the slider reads Clip length.
 - **Layers list:** room for eight rows, then it scrolls, so the panel no longer jumps while you drag the Points slider.

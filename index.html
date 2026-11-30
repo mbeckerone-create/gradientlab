@@ -816,7 +816,7 @@ body.maker-on .app { visibility: hidden; }
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
-const GL_VERSION = '1.10.0', GL_BUILT = '2026-11-29';
+const GL_VERSION = '1.10.0', GL_BUILT = '2026-11-30';
 </script>
 <script>
 /* ── Gradient Lab · colour + math helpers ─────────────────────────────── */
@@ -943,7 +943,7 @@ const GL_RENDER = (() => {
   // ── Pass 1: gradient ──
   const FS_GRAD = COMMON + `
   uniform sampler2D uPts; uniform sampler2D uVerts;
-  uniform int uCount; uniform vec2 uRes; uniform float uAspect; uniform float uBlendPow;
+  uniform int uCount; uniform vec2 uRes; uniform float uAspect; uniform float uBlendPow; uniform float uMagnet;
   uniform vec3 uBgLab; uniform float uTransparent; uniform float uSeed;
   float cross2(vec2 a, vec2 b){ return a.x*b.y - a.y*b.x; }
   float polyD(vec2 q, float n, float star){
@@ -982,6 +982,47 @@ const GL_RENDER = (() => {
     if (m == 9) return abs(b - s);
     if (m == 10) return b + s - 2.0*b*s;
     return s;
+  }
+  // shape distance: 0 at the centre, 1 at the edge; q is the local position
+  float shapeDist(int i, vec2 uv, out vec2 q){
+    vec4 t0 = texelFetch(uPts, ivec2(0,i), 0), t1 = texelFetch(uPts, ivec2(1,i), 0);
+    vec4 t2 = texelFetch(uPts, ivec2(2,i), 0), t4 = texelFetch(uPts, ivec2(4,i), 0), t5 = texelFetch(uPts, ivec2(5,i), 0);
+    vec2 p = uv - t0.xy; p.x *= uAspect;
+    float c = cos(t1.x), s = sin(t1.x);
+    p = vec2(c*p.x + s*p.y, -s*p.x + c*p.y);
+    q = p / max(t0.zw, vec2(1e-4));
+    int shape = int(t1.w + 0.5);
+    float d;
+    if (shape == 0) d = length(q);
+    else if (shape == 1){
+      float n = 2.0 + (1.0 - t2.y)*22.0; vec2 aq = abs(q); float m = max(max(aq.x, aq.y), 1e-5);
+      d = m*pow(pow(aq.x/m, n) + pow(aq.y/m, n), 1.0/n);
+    }
+    else if (shape == 2) d = abs(q.y);
+    else if (shape == 3) d = polyD(q, t2.z, t2.w);
+    else if (shape == 5) d = abs(length(q) - 1.0) / max(t2.y, 0.01);
+    else {
+      int n = int(t5.w + 0.5);
+      d = n >= 3 ? 1.0 + sdPoly(q, i, n)/max(t4.w, 0.05) : 1e3;
+    }
+    return d;
+  }
+  // weight and colour of point i at distance d
+  float pointFromDist(int i, float d, vec2 q, out vec3 lab, out vec3 rgb){
+    vec4 t1 = texelFetch(uPts, ivec2(1,i), 0), t3 = texelFetch(uPts, ivec2(3,i), 0);
+    vec4 t4 = texelFetch(uPts, ivec2(4,i), 0), t5 = texelFetch(uPts, ivec2(5,i), 0);
+    float w = pow(clamp(1.0 - d, 0.0, 1.0), t1.y) * t1.z * t3.w;
+    int fill = int(t3.x + 0.5);
+    float tt = 0.0;
+    if (fill == 1){ vec2 dir = vec2(cos(t3.y), sin(t3.y)); tt = dot(q, dir)*0.5 + 0.5; }
+    else if (fill == 2){ tt = clamp(d, 0.0, 1.0); }
+    if (fill > 0){
+      tt = clamp((tt - 0.5)/max(t3.z, 0.02) + 0.5, 0.0, 1.0);
+      tt = tt*tt*(3.0 - 2.0*tt);
+    }
+    lab = mix(t4.xyz, t5.xyz, tt);
+    rgb = lin2srgb(lab2lin(lab));
+    return w;
   }
   // returns weight, colour lab in col
   float evalPoint(int i, vec2 uv, out vec3 lab, out vec3 rgb){
@@ -1024,11 +1065,27 @@ const GL_RENDER = (() => {
     vec2 uv = vec2(gl_FragCoord.x/uRes.x, 1.0 - gl_FragCoord.y/uRes.y);
     vec3 acc = vec3(0.0); float wsum = 0.0, cov = 0.0;
     vec3 lab, rgb;
+    // Magnet (metaballs): every Mesh point gives off a soft field that reaches past its edge.
+    // Each shape grows where the other points' fields are strong, so neighbours bulge toward
+    // each other and fuse into one blob instead of just overlapping.
+    float dist[16]; vec2 qs[16]; float field[16]; float ftot = 0.0;
+    for (int i = 0; i < 16; i++){
+      dist[i] = 1e3; field[i] = 0.0; qs[i] = vec2(0.0);
+      if (i >= uCount) break;
+      if (int(texelFetch(uPts, ivec2(2,i), 0).x + 0.5) != 0) continue;
+      float d = shapeDist(i, uv, qs[i]); dist[i] = d;
+      if (uMagnet > 0.0){
+        float on = texelFetch(uPts, ivec2(1,i), 0).z * texelFetch(uPts, ivec2(3,i), 0).w;
+        float r = clamp(1.0 - (d/1.8)*(d/1.8), 0.0, 1.0);
+        field[i] = r*r*on; ftot += field[i];
+      }
+    }
     for (int i = 0; i < 16; i++){
       if (i >= uCount) break;
-      int blend = int(texelFetch(uPts, ivec2(2,i), 0).x + 0.5);
-      if (blend != 0) continue;
-      float w = evalPoint(i, uv, lab, rgb);
+      if (dist[i] > 999.0) continue;
+      float d = dist[i];
+      if (uMagnet > 0.0) d -= uMagnet * 0.6 * (ftot - field[i]);
+      float w = pointFromDist(i, d, qs[i], lab, rgb);
       float wp = pow(w, uBlendPow);
       acc += lab*wp; wsum += wp; cov += w;
     }
@@ -1281,7 +1338,7 @@ const GL_RENDER = (() => {
       const G = target('grad', w, h);
       gl.useProgram(P.grad.p); let u = P.grad.u;
       gl.uniform1i(u.uPts, 0); gl.uniform1i(u.uVerts, 1); gl.uniform1i(u.uCount, n);
-      gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect); gl.uniform1f(u.uBlendPow, f.blendPow);
+      gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect); gl.uniform1f(u.uBlendPow, f.blendPow); gl.uniform1f(u.uMagnet, f.magnet || 0);
       gl.uniform3fv(u.uBgLab, f.bgLab); gl.uniform1f(u.uTransparent, f.transparent ? 1 : 0); gl.uniform1f(u.uSeed, (f.grainSeed || 0) * 0.37);
       draw(G.fb, w, h);
       let baseTex = G.tex;
@@ -1526,7 +1583,7 @@ const GLAPP = (() => {
   function defaultDoc() {
     return {
       v: 4, name: 'Untitled', seed: 1024, w: 1920, h: 1080, bg: '#06060a', transparent: false, points: [],
-      contrast: 1, vignette: 0, blendPow: 2,
+      contrast: 1, vignette: 0, blendPow: 2, magnet: 0,
       blur: { on: false, amount: .25 },
       glow: { on: false, intensity: .5, threshold: .62, knee: .25, radius: .3, tint: '#ffffff' },
       bands: { on: false, steps: 6 },
@@ -1566,7 +1623,7 @@ const GLAPP = (() => {
     o.seed = Math.round(num(d.seed, 0, 2147483647, 1024));
     o.w = Math.round(num(d.w, 64, 12000, 1920)); o.h = Math.round(num(d.h, 64, 12000, 1080));
     o.bg = M.validHex(d.bg, D.bg); o.transparent = bool(d.transparent, false);
-    o.contrast = num(d.contrast, .3, 2, 1); o.vignette = num(d.vignette, 0, 1, 0); o.blendPow = num(d.blendPow, .2, 8, 2);
+    o.contrast = num(d.contrast, .3, 2, 1); o.vignette = num(d.vignette, 0, 1, 0); o.blendPow = num(d.blendPow, .2, 8, 2); o.magnet = num(d.magnet, 0, 1, 0);
     const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 5, .25) };
     const g = d.glow || {}; o.glow = { on: bool(g.on, false), intensity: num(g.intensity, 0, 3, .5), threshold: num(g.threshold, 0, 1, .62), knee: num(g.knee, 0, .5, .25), radius: num(g.radius, 0, 1, .3), tint: M.validHex(g.tint, '#ffffff') };
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
@@ -1908,7 +1965,7 @@ const GLAPP = (() => {
     });
     return {
       points, bgLab: M.hexToLab(d.bg), transparent: opts.transparent != null ? opts.transparent : d.transparent,
-      blendPow: d.blendPow, aspect, warp: d.warp, blur: d.blur,
+      blendPow: d.blendPow, magnet: d.magnet, aspect, warp: d.warp, blur: d.blur,
       glow: Object.assign({}, d.glow, { tintRgb: M.hexToSrgb(d.glow.tint) || [1, 1, 1] }),
       adj: d.adj, contrast: d.contrast, bands: d.bands, vignette: d.vignette,
       floor: mo ? m.floor : 0, grain: d.grain, grainSeed: mo && m.grainMove ? Math.floor(t * m.grainFps) : 0
@@ -2473,7 +2530,9 @@ const GLAPP = (() => {
       TIP('Flow lines the points up along the palette angle, Scatter places them at random, and Bloom grows them from the centre. In Free and Wheel colour the points keep their colours. Points sets how many there are: right after an arrangement it re-arranges at the new count.'),
       h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
       slider({ label: 'Points', min: 1, max: 16, step: 1, get: () => doc.points.length, set: v => setPointCount(v), onCommit: () => buildInspector() }),
-      slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v })));
+      slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v }),
+      slider({ label: 'Magnet', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => doc.magnet, set: v => doc.magnet = v }),
+      TIP('Blend sets how softly Mesh points mix where they overlap. Magnet pulls them toward each other like metaballs: shapes stretch to reach their neighbours and fuse into one blob. It works on points set to the Mesh blend mode.')));
     sc.scrollTop = st;
   }
   // Arrange points. Same seed while you slide Points, so the layout grows or shrinks instead of jumping.
@@ -3166,7 +3225,7 @@ const GLAPP = (() => {
         toggle({ label: 'Preview the SVG on the canvas', get: () => ui.vecPreview, set: v => { ui.vecPreview = v; savePrefs(); svgPreviewSoon(true); }, struct: false }),
         h('button', { class: 'btn primary', onclick: () => GL_EXPORT.open() }, 'Export SVG…')),
       csec('What carries over', 'vec:carry',
-        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, bands and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
+        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
         TIP('In Illustrator use File › Open on the .svg, then File › Save As to keep it as an .ai file.'))
     ];
   }

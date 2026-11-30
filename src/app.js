@@ -109,7 +109,7 @@ const GLAPP = (() => {
   function defaultDoc() {
     return {
       v: 4, name: 'Untitled', seed: 1024, w: 1920, h: 1080, bg: '#06060a', transparent: false, points: [],
-      contrast: 1, vignette: 0, blendPow: 2,
+      contrast: 1, vignette: 0, blendPow: 2, magnet: 0,
       blur: { on: false, amount: .25 },
       glow: { on: false, intensity: .5, threshold: .62, knee: .25, radius: .3, tint: '#ffffff' },
       bands: { on: false, steps: 6 },
@@ -149,7 +149,7 @@ const GLAPP = (() => {
     o.seed = Math.round(num(d.seed, 0, 2147483647, 1024));
     o.w = Math.round(num(d.w, 64, 12000, 1920)); o.h = Math.round(num(d.h, 64, 12000, 1080));
     o.bg = M.validHex(d.bg, D.bg); o.transparent = bool(d.transparent, false);
-    o.contrast = num(d.contrast, .3, 2, 1); o.vignette = num(d.vignette, 0, 1, 0); o.blendPow = num(d.blendPow, .2, 8, 2);
+    o.contrast = num(d.contrast, .3, 2, 1); o.vignette = num(d.vignette, 0, 1, 0); o.blendPow = num(d.blendPow, .2, 8, 2); o.magnet = num(d.magnet, 0, 1, 0);
     const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 5, .25) };
     const g = d.glow || {}; o.glow = { on: bool(g.on, false), intensity: num(g.intensity, 0, 3, .5), threshold: num(g.threshold, 0, 1, .62), knee: num(g.knee, 0, .5, .25), radius: num(g.radius, 0, 1, .3), tint: M.validHex(g.tint, '#ffffff') };
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
@@ -491,7 +491,7 @@ const GLAPP = (() => {
     });
     return {
       points, bgLab: M.hexToLab(d.bg), transparent: opts.transparent != null ? opts.transparent : d.transparent,
-      blendPow: d.blendPow, aspect, warp: d.warp, blur: d.blur,
+      blendPow: d.blendPow, magnet: d.magnet, aspect, warp: d.warp, blur: d.blur,
       glow: Object.assign({}, d.glow, { tintRgb: M.hexToSrgb(d.glow.tint) || [1, 1, 1] }),
       adj: d.adj, contrast: d.contrast, bands: d.bands, vignette: d.vignette,
       floor: mo ? m.floor : 0, grain: d.grain, grainSeed: mo && m.grainMove ? Math.floor(t * m.grainFps) : 0
@@ -1056,7 +1056,9 @@ const GLAPP = (() => {
       TIP('Flow lines the points up along the palette angle, Scatter places them at random, and Bloom grows them from the centre. In Free and Wheel colour the points keep their colours. Points sets how many there are: right after an arrangement it re-arranges at the new count.'),
       h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
       slider({ label: 'Points', min: 1, max: 16, step: 1, get: () => doc.points.length, set: v => setPointCount(v), onCommit: () => buildInspector() }),
-      slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v })));
+      slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v }),
+      slider({ label: 'Magnet', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => doc.magnet, set: v => doc.magnet = v }),
+      TIP('Blend sets how softly Mesh points mix where they overlap. Magnet pulls them toward each other like metaballs: shapes stretch to reach their neighbours and fuse into one blob. It works on points set to the Mesh blend mode.')));
     sc.scrollTop = st;
   }
   // Arrange points. Same seed while you slide Points, so the layout grows or shrinks instead of jumping.
@@ -1749,7 +1751,7 @@ const GLAPP = (() => {
         toggle({ label: 'Preview the SVG on the canvas', get: () => ui.vecPreview, set: v => { ui.vecPreview = v; savePrefs(); svgPreviewSoon(true); }, struct: false }),
         h('button', { class: 'btn primary', onclick: () => GL_EXPORT.open() }, 'Export SVG…')),
       csec('What carries over', 'vec:carry',
-        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, bands and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
+        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
         TIP('In Illustrator use File › Open on the .svg, then File › Save As to keep it as an .ai file.'))
     ];
   }

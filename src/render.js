@@ -35,7 +35,7 @@ const GL_RENDER = (() => {
   // ── Pass 1: gradient ──
   const FS_GRAD = COMMON + `
   uniform sampler2D uPts; uniform sampler2D uVerts;
-  uniform int uCount; uniform vec2 uRes; uniform float uAspect; uniform float uBlendPow;
+  uniform int uCount; uniform vec2 uRes; uniform float uAspect; uniform float uBlendPow; uniform float uMagnet;
   uniform vec3 uBgLab; uniform float uTransparent; uniform float uSeed;
   float cross2(vec2 a, vec2 b){ return a.x*b.y - a.y*b.x; }
   float polyD(vec2 q, float n, float star){
@@ -74,6 +74,47 @@ const GL_RENDER = (() => {
     if (m == 9) return abs(b - s);
     if (m == 10) return b + s - 2.0*b*s;
     return s;
+  }
+  // shape distance: 0 at the centre, 1 at the edge; q is the local position
+  float shapeDist(int i, vec2 uv, out vec2 q){
+    vec4 t0 = texelFetch(uPts, ivec2(0,i), 0), t1 = texelFetch(uPts, ivec2(1,i), 0);
+    vec4 t2 = texelFetch(uPts, ivec2(2,i), 0), t4 = texelFetch(uPts, ivec2(4,i), 0), t5 = texelFetch(uPts, ivec2(5,i), 0);
+    vec2 p = uv - t0.xy; p.x *= uAspect;
+    float c = cos(t1.x), s = sin(t1.x);
+    p = vec2(c*p.x + s*p.y, -s*p.x + c*p.y);
+    q = p / max(t0.zw, vec2(1e-4));
+    int shape = int(t1.w + 0.5);
+    float d;
+    if (shape == 0) d = length(q);
+    else if (shape == 1){
+      float n = 2.0 + (1.0 - t2.y)*22.0; vec2 aq = abs(q); float m = max(max(aq.x, aq.y), 1e-5);
+      d = m*pow(pow(aq.x/m, n) + pow(aq.y/m, n), 1.0/n);
+    }
+    else if (shape == 2) d = abs(q.y);
+    else if (shape == 3) d = polyD(q, t2.z, t2.w);
+    else if (shape == 5) d = abs(length(q) - 1.0) / max(t2.y, 0.01);
+    else {
+      int n = int(t5.w + 0.5);
+      d = n >= 3 ? 1.0 + sdPoly(q, i, n)/max(t4.w, 0.05) : 1e3;
+    }
+    return d;
+  }
+  // weight and colour of point i at distance d
+  float pointFromDist(int i, float d, vec2 q, out vec3 lab, out vec3 rgb){
+    vec4 t1 = texelFetch(uPts, ivec2(1,i), 0), t3 = texelFetch(uPts, ivec2(3,i), 0);
+    vec4 t4 = texelFetch(uPts, ivec2(4,i), 0), t5 = texelFetch(uPts, ivec2(5,i), 0);
+    float w = pow(clamp(1.0 - d, 0.0, 1.0), t1.y) * t1.z * t3.w;
+    int fill = int(t3.x + 0.5);
+    float tt = 0.0;
+    if (fill == 1){ vec2 dir = vec2(cos(t3.y), sin(t3.y)); tt = dot(q, dir)*0.5 + 0.5; }
+    else if (fill == 2){ tt = clamp(d, 0.0, 1.0); }
+    if (fill > 0){
+      tt = clamp((tt - 0.5)/max(t3.z, 0.02) + 0.5, 0.0, 1.0);
+      tt = tt*tt*(3.0 - 2.0*tt);
+    }
+    lab = mix(t4.xyz, t5.xyz, tt);
+    rgb = lin2srgb(lab2lin(lab));
+    return w;
   }
   // returns weight, colour lab in col
   float evalPoint(int i, vec2 uv, out vec3 lab, out vec3 rgb){
@@ -116,11 +157,27 @@ const GL_RENDER = (() => {
     vec2 uv = vec2(gl_FragCoord.x/uRes.x, 1.0 - gl_FragCoord.y/uRes.y);
     vec3 acc = vec3(0.0); float wsum = 0.0, cov = 0.0;
     vec3 lab, rgb;
+    // Magnet (metaballs): every Mesh point gives off a soft field that reaches past its edge.
+    // Each shape grows where the other points' fields are strong, so neighbours bulge toward
+    // each other and fuse into one blob instead of just overlapping.
+    float dist[16]; vec2 qs[16]; float field[16]; float ftot = 0.0;
+    for (int i = 0; i < 16; i++){
+      dist[i] = 1e3; field[i] = 0.0; qs[i] = vec2(0.0);
+      if (i >= uCount) break;
+      if (int(texelFetch(uPts, ivec2(2,i), 0).x + 0.5) != 0) continue;
+      float d = shapeDist(i, uv, qs[i]); dist[i] = d;
+      if (uMagnet > 0.0){
+        float on = texelFetch(uPts, ivec2(1,i), 0).z * texelFetch(uPts, ivec2(3,i), 0).w;
+        float r = clamp(1.0 - (d/1.8)*(d/1.8), 0.0, 1.0);
+        field[i] = r*r*on; ftot += field[i];
+      }
+    }
     for (int i = 0; i < 16; i++){
       if (i >= uCount) break;
-      int blend = int(texelFetch(uPts, ivec2(2,i), 0).x + 0.5);
-      if (blend != 0) continue;
-      float w = evalPoint(i, uv, lab, rgb);
+      if (dist[i] > 999.0) continue;
+      float d = dist[i];
+      if (uMagnet > 0.0) d -= uMagnet * 0.6 * (ftot - field[i]);
+      float w = pointFromDist(i, d, qs[i], lab, rgb);
       float wp = pow(w, uBlendPow);
       acc += lab*wp; wsum += wp; cov += w;
     }
@@ -373,7 +430,7 @@ const GL_RENDER = (() => {
       const G = target('grad', w, h);
       gl.useProgram(P.grad.p); let u = P.grad.u;
       gl.uniform1i(u.uPts, 0); gl.uniform1i(u.uVerts, 1); gl.uniform1i(u.uCount, n);
-      gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect); gl.uniform1f(u.uBlendPow, f.blendPow);
+      gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect); gl.uniform1f(u.uBlendPow, f.blendPow); gl.uniform1f(u.uMagnet, f.magnet || 0);
       gl.uniform3fv(u.uBgLab, f.bgLab); gl.uniform1f(u.uTransparent, f.transparent ? 1 : 0); gl.uniform1f(u.uSeed, (f.grainSeed || 0) * 0.37);
       draw(G.fb, w, h);
       let baseTex = G.tex;
