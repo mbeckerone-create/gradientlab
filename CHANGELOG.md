@@ -8,6 +8,14 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.12.4 · 2026-11-30
+
+- **Gradient tool:** pressing on a numbered point handle (or a grip or corner) moves it. Only empty canvas draws a new point.
+- **Pen shapes:**
+  - When the shape closes, its point moves to the middle of the shape, so the numbered handle no longer sits on top of the first corner.
+  - Clicking the first corner now reliably closes the shape. A small centre dot was catching the click and adding an extra corner.
+  - Esc on a shape you've only just started removes it, instead of leaving an empty point.
+
 ## 1.12.3 · 2026-11-30
 
 - **Right-click a warp pin to delete it.** Undo brings it back.

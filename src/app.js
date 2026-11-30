@@ -680,7 +680,7 @@ const GLAPP = (() => {
       const vs = p.custom.verts.map(v => fromLocal(p, v[0], v[1]));
       if (vs.length) s += `<path class="ov-outline" d="${pathOf(vs, false)}"/>`;
       vs.forEach((v, k) => { s += `<circle class="ov-vert${k === 0 && vs.length >= 3 ? ' closer' : ''}" data-h="vert" data-k="${k}" cx="${v[0]}" cy="${v[1]}" r="${k === 0 ? 7 : 6}"><title>${k === 0 && vs.length >= 3 ? 'Drag to move · click to close the shape' : 'Drag to move'}</title></circle>`; });
-      const c = fromLocal(p, 0, 0); s += `<circle cx="${c[0]}" cy="${c[1]}" r="3" fill="#fff" opacity=".6"/>`;
+      const c = fromLocal(p, 0, 0); s += `<circle cx="${c[0]}" cy="${c[1]}" r="3" fill="#fff" opacity=".6" pointer-events="none"/>`;
       overlay.innerHTML = s; return;
     }
     overlay.classList.toggle('gz-off', !!ui.gizmoOff);
@@ -835,7 +835,9 @@ const GLAPP = (() => {
       drag = { type: 'pan', x0: e.clientX, y0: e.clientY, px: ui.panX, py: ui.panY, moved: false, X, Y }; return;
     }
     if (tool === 'shape' && doc.warp.on && !hEl) { toast('Warp is on. Turn it off in Effects to draw points.'); drag = null; return; }
-    if (tool === 'shape' && !ui.drawing && inBoard(X, Y) && !(hEl && (hEl.dataset.h === 'grip' || hEl.dataset.h === 'vert')) && !doc.warp.on) {
+    // with the Gradient tool, pressing on any existing handle (a numbered point, a grip, a corner) moves it;
+    // only empty canvas draws a new point
+    if (tool === 'shape' && !ui.drawing && inBoard(X, Y) && !hEl && !doc.warp.on) {
       if (doc.points.length >= 16) { toast('16 points is the limit. Delete one to draw another.'); return; }
       const p = newPointAt(X / ui.bw, Y / ui.bh, ui.shapeTool);
       drag = { type: 'create', id: p.id, X0: X, Y0: Y, moved: false };
@@ -926,7 +928,7 @@ const GLAPP = (() => {
     if (d.type === 'create') {
       const p = doc.points.find(q => q.id === d.id);
       if (p && !d.moved) { p.sx = p.sy = .3; if (p.shape === 2) { p.sx = 2; p.sy = .12; } }
-      if (p && p.shape === 4) { p.sx = p.sy = Math.max(p.sx, .35); startDraw(); addVertex(d.X0, d.Y0); toast('Pen: click to add corners, Enter to close the shape, Esc to cancel.'); return; }
+      if (p && p.shape === 4) { p.sx = p.sy = Math.max(p.sx, .35); startDraw(); ui.drawing.fresh = true; addVertex(d.X0, d.Y0); toast('Pen: click to add corners, Enter to close the shape, Esc to cancel.'); return; }
       changed(true); commit(); return;
     }
     if (d.type === 'gbox') { changed(true); commit(); return; }
@@ -1023,10 +1025,17 @@ const GLAPP = (() => {
   function finishDraw() {
     const p = selPt(); if (!p || !ui.drawing) return;
     if (p.custom.verts.length < 3) { toast('Add at least 3 points before closing the shape.'); return; }
+    // move the point to the middle of its shape so its numbered handle doesn't sit on the first corner
+    const vs = p.custom.verts, cx = vs.reduce((a, v) => a + v[0], 0) / vs.length, cy = vs.reduce((a, v) => a + v[1], 0) / vs.length;
+    const ox = cx * p.sx * ui.bh, oy = cy * p.sy * ui.bh, c = Math.cos(p.rot), sn = Math.sin(p.rot);
+    p.x += (c * ox - sn * oy) / ui.bw; p.y += (sn * ox + c * oy) / ui.bh;
+    p.custom.verts = vs.map(v => [clamp(v[0] - cx, -1.5, 1.5), clamp(v[1] - cy, -1.5, 1.5)]);
     p.custom.closed = true; ui.drawing = null; updateModebar(); changed(true); commit();
   }
   function cancelDraw() {
     const p = doc.points.find(q => ui.drawing && q.id === ui.drawing.id);
+    // a point the Pen tool just made goes away again; an existing point gets its old shape back
+    if (p && ui.drawing.fresh) { doc.points = doc.points.filter(q => q !== p); ui.sel = doc.points.length ? doc.points[doc.points.length - 1].id : null; ui.drawing = null; updateModebar(); changed(true); commit(); return; }
     if (p) { p.custom = JSON.parse(ui.drawing.prev); p.shape = ui.drawing.prevShape; }
     ui.drawing = null; updateModebar(); changed(true);
   }
