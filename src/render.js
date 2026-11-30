@@ -1,5 +1,5 @@
 /* ── Gradient Lab · WebGL2 renderer ───────────────────────────────────────
-   gradient → (warp) → (blur) → (glow) → composite (colour, contrast, bands,
+   gradient → (warp) → (liquid) → (blur) → (bars) → (glow) → composite (colour, contrast, bands,
    vignette, floor, grain, dither). Renders on demand; never loops by itself. */
 const GL_RENDER = (() => {
   const VS = `#version 300 es
@@ -203,6 +203,78 @@ const GL_RENDER = (() => {
     o = vec4(max(col, 0.0), alpha);
   }`;
 
+  // ── Liquid: a flowing domain warp, stretched along one direction, with an optional glossy sheen ──
+  const FS_LIQUID = COMMON + `
+  uniform sampler2D uSrc; uniform vec2 uRes; uniform float uAspect;
+  uniform vec4 uL1;   // amount, scale, angle (rad), stretch
+  uniform vec4 uL2;   // detail, shine, phase (rad), seed
+  vec2 rot(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(c*v.x - s*v.y, s*v.x + c*v.y); }
+  vec2 field(vec2 uv){
+    vec2 p = (uv - 0.5)*vec2(uAspect, 1.0);
+    p = rot(p, -uL1.z);
+    p.x *= 1.0 - 0.75*uL1.w;                       // stretch the folds along the direction
+    vec2 q = p*uL1.y*2.6 + uL2.w;
+    float ph = uL2.z;
+    vec2 d1 = vec2(sin(q.y*1.0 + 1.7*sin(q.x*0.8 + ph)), cos(q.x*0.9 + 1.3*sin(q.y*1.1 - ph)));
+    vec2 q2 = q + 1.4*d1;
+    vec2 d2 = vec2(sin(q2.y*1.9 + 2.0*ph + 1.3), cos(q2.x*2.1 - 2.0*ph + 0.7));
+    vec2 d = d1 + uL2.x*0.6*d2;
+    return rot(d, uL1.z)*vec2(1.0/uAspect, 1.0)*uL1.x*0.38;
+  }
+  vec2 mirrorRepeat(vec2 t){ return 1.0 - abs(1.0 - mod(t, 2.0)); }
+  void main(){
+    vec2 tc = gl_FragCoord.xy/uRes; vec2 uv = vec2(tc.x, 1.0 - tc.y);
+    vec2 d = field(uv);
+    vec2 suv = mirrorRepeat(uv + d);
+    vec4 c = texture(uSrc, vec2(suv.x, 1.0 - suv.y));
+    if (uL2.y > 0.0){
+      // sheen from how sharply the flow folds: a fake normal from the warp field
+      // treat the flow as a soft height map (wide sample spacing keeps the gloss broad, not scratchy)
+      float e = 0.012;
+      vec2 fx1 = field(uv + vec2(e, 0.0)), fx0 = field(uv - vec2(e, 0.0));
+      vec2 fy1 = field(uv + vec2(0.0, e)), fy0 = field(uv - vec2(0.0, e));
+      float hx = (fx1.x + fx1.y) - (fx0.x + fx0.y), hy = (fy1.x + fy1.y) - (fy0.x + fy0.y);
+      vec3 n = normalize(vec3(-hx, -hy, e*2.0*(0.4 + max(uL1.x, 0.05))));
+      float spec = pow(max(dot(n, normalize(vec3(-0.35, 0.45, 0.82))), 0.0), 9.0);
+      float shade = dot(n, normalize(vec3(0.35, -0.45, 0.82)));
+      c.rgb = c.rgb*(1.0 - uL2.y*0.35*(1.0 - shade)) + vec3(spec)*uL2.y*0.55;
+    }
+    o = vec4(max(c.rgb, 0.0), c.a);
+  }`;
+
+  // ── Bars mask: slices the image into bars; each bar can slide and be mirrored ──
+  const FS_BARS = COMMON + `
+  uniform sampler2D uSrc; uniform vec2 uRes; uniform float uAspect;
+  uniform vec4 uB1;   // count, angle (rad), gap, softness
+  uniform vec4 uB2;   // depth, offset, mirror mode (0 off, 1 alternate, 2 inside each bar, 3 all), gap darkness
+  vec2 mirrorRepeat(vec2 t){ return 1.0 - abs(1.0 - mod(t, 2.0)); }
+  void main(){
+    vec2 tc = gl_FragCoord.xy/uRes; vec2 uv = vec2(tc.x, 1.0 - tc.y);
+    vec2 p = (uv - 0.5)*vec2(uAspect, 1.0);
+    float c = cos(uB1.y), s = sin(uB1.y);
+    vec2 r = vec2(c*p.x + s*p.y, -s*p.x + c*p.y);   // r.x along the bars, r.y across them
+    float span = length(vec2(uAspect, 1.0));
+    float v = r.y/span*uB1.x + uB1.x*0.5;
+    float k = floor(v), f = fract(v);
+    float odd = mod(k, 2.0);
+    int mode = int(uB2.z + 0.5);
+    vec2 q = r;
+    q.x += (odd > 0.5 ? 1.0 : -1.0)*uB2.y*span*0.5;     // alternate bars slide opposite ways
+    if (mode == 1 && odd > 0.5) q.x = -q.x;            // every other bar flipped along its length
+    if (mode == 3) q.x = -q.x;                         // every bar flipped
+    if (mode == 2) q.y = (k + (f < 0.5 ? f : 1.0 - f) - uB1.x*0.5)/uB1.x*span;   // each bar mirrored about its centre line
+    vec2 back = vec2(c*q.x - s*q.y, s*q.x + c*q.y)/vec2(uAspect, 1.0) + 0.5;
+    vec2 suv = mirrorRepeat(back);
+    vec4 col = texture(uSrc, vec2(suv.x, 1.0 - suv.y));
+    // gaps, soft edges and a little bevel so the bars read as strips
+    float g = uB1.z*0.5, soft = max(uB1.w*0.25, 0.002);
+    float inside = smoothstep(g, g + soft, f)*(1.0 - smoothstep(1.0 - g - soft, 1.0 - g, f));
+    float lit = 1.0 + uB2.x*(0.22*(1.0 - smoothstep(g, g + 0.3, f)) - 0.38*smoothstep(0.55, 1.0 - g, f));
+    col.rgb *= lit;
+    col.rgb = mix(col.rgb*(1.0 - uB2.w), col.rgb, inside);
+    o = vec4(max(col.rgb, 0.0), col.a);
+  }`;
+
   // ── Warp ──
   const FS_WARP = COMMON + `
   uniform sampler2D uSrc; uniform sampler2D uGrid; uniform vec2 uRes; uniform float uAspect;
@@ -342,7 +414,7 @@ const GL_RENDER = (() => {
       for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); const nm = info.name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, info.name); }
       return { p, u };
     }
-    const P = { grad: program(FS_GRAD), warp: program(FS_WARP), blur: program(FS_BLUR), thresh: program(FS_THRESH), comp: program(FS_COMP) };
+    const P = { grad: program(FS_GRAD), warp: program(FS_WARP), liquid: program(FS_LIQUID), bars: program(FS_BARS), blur: program(FS_BLUR), thresh: program(FS_THRESH), comp: program(FS_COMP) };
     const vao = gl.createVertexArray();
 
     function dataTex(w, h) {
@@ -452,11 +524,27 @@ const GL_RENDER = (() => {
         }
         bindTex(0, baseTex); draw(W.fb, w, h); baseTex = W.tex;
       }
+      if (f.liquid && f.liquid.on && f.liquid.amount > 0) {
+        const T = target('liquid', w, h), L = f.liquid;
+        gl.useProgram(P.liquid.p); u = P.liquid.u;
+        gl.uniform1i(u.uSrc, 0); gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect);
+        gl.uniform4f(u.uL1, L.amount, L.scale, L.angle * Math.PI / 180, L.stretch);
+        gl.uniform4f(u.uL2, L.detail, L.shine, L.phase || 0, (L.seed % 97) * 0.731);
+        bindTex(0, baseTex); draw(T.fb, w, h); baseTex = T.tex;
+      }
       if (f.blur && f.blur.on) {
         const p = blurPlan(f.blur.amount);
         // past 1, render the chain at quarter size: smoother at big radii and much faster
         const div = f.blur.amount > 1 ? 4 : 2;
         baseTex = blurChain(baseTex, Math.ceil(w / div), Math.ceil(h / div), p.passes, p.r0, 1.65, 'blurA', 'blurB');
+      }
+      if (f.bars && f.bars.on) {
+        const T = target('bars', w, h), B = f.bars;
+        gl.useProgram(P.bars.p); u = P.bars.u;
+        gl.uniform1i(u.uSrc, 0); gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect);
+        gl.uniform4f(u.uB1, B.count, B.angle * Math.PI / 180, B.gap, B.soft);
+        gl.uniform4f(u.uB2, B.depth, B.offsetNow != null ? B.offsetNow : B.offset, { off: 0, alt: 1, inside: 2, all: 3 }[B.mirror] || 0, B.gapDark);
+        bindTex(0, baseTex); draw(T.fb, w, h); baseTex = T.tex;
       }
       let glowTex = null;
       if (f.glow && f.glow.on) {

@@ -112,6 +112,8 @@ const GLAPP = (() => {
       contrast: 1, vignette: 0, blendPow: 2, magnet: 0,
       blur: { on: false, amount: .25 },
       glow: { on: false, intensity: .5, threshold: .62, knee: .25, radius: .3, tint: '#ffffff' },
+      liquid: { on: false, amount: .45, scale: 2.4, angle: -35, stretch: .55, detail: .5, shine: .25, speed: 1, seed: 7 },
+      bars: { on: false, count: 7, angle: -28, gap: .04, soft: .3, depth: .5, offset: .18, mirror: 'alt', gapDark: .85, slide: .1, slideSpeed: 1 },
       bands: { on: false, steps: 6 },
       grain: { on: false, preset: 'fine', amount: .07, size: 1.1, rough: .35, color: .12, resp: .6, bite: .55, seed: 7 },
       randomizeEffects: false,
@@ -152,6 +154,8 @@ const GLAPP = (() => {
     o.contrast = num(d.contrast, .3, 2, 1); o.vignette = num(d.vignette, 0, 1, 0); o.blendPow = num(d.blendPow, .2, 8, 2); o.magnet = num(d.magnet, 0, 1, 0);
     const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 5, .25) };
     const g = d.glow || {}; o.glow = { on: bool(g.on, false), intensity: num(g.intensity, 0, 3, .5), threshold: num(g.threshold, 0, 1, .62), knee: num(g.knee, 0, .5, .25), radius: num(g.radius, 0, 1, .3), tint: M.validHex(g.tint, '#ffffff') };
+    const lq = d.liquid || {}; o.liquid = { on: bool(lq.on, false), amount: num(lq.amount, 0, 1.5, .45), scale: num(lq.scale, .5, 8, 2.4), angle: num(lq.angle, -180, 180, -35), stretch: num(lq.stretch, 0, 1, .55), detail: num(lq.detail, 0, 1, .5), shine: num(lq.shine, 0, 1, .25), speed: Math.round(num(lq.speed, 0, 4, 1)), seed: Math.round(num(lq.seed, 0, 999, 7)) };
+    const br = d.bars || {}; o.bars = { on: bool(br.on, false), count: Math.round(num(br.count, 2, 40, 7)), angle: num(br.angle, -90, 90, -28), gap: num(br.gap, 0, .6, .04), soft: num(br.soft, 0, 1, .3), depth: num(br.depth, 0, 1, .5), offset: num(br.offset, 0, 1, .18), mirror: ['off', 'alt', 'inside', 'all'].includes(br.mirror) ? br.mirror : 'alt', gapDark: num(br.gapDark, 0, 1, .85), slide: num(br.slide, 0, .5, .1), slideSpeed: Math.round(num(br.slideSpeed, 1, 4, 1)) };
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
     const gr = d.grain || {}; const gp = GRAIN_PRESETS[gr.preset] ? gr.preset : 'fine';
     o.grain = { on: bool(gr.on, false), preset: gp, amount: num(gr.amount, 0, .5, .07), size: num(gr.size, .2, 20, 1.1), rough: num(gr.rough, .05, .95, .35), color: num(gr.color, 0, 1, .12), resp: num(gr.resp, 0, 1, .6), bite: num(gr.bite, 0, 1, .55), seed: Math.round(num(gr.seed, 0, 999, 7)) };
@@ -492,6 +496,9 @@ const GLAPP = (() => {
     return {
       points, bgLab: M.hexToLab(d.bg), transparent: opts.transparent != null ? opts.transparent : d.transparent,
       blendPow: d.blendPow, magnet: d.magnet, aspect, warp: d.warp, blur: d.blur,
+      // Liquid flows and Bars slide in whole cycles per clip, so loops stay seamless
+      liquid: Object.assign({}, d.liquid, { phase: mo ? TAU * d.liquid.speed * t / m.loop : 0 }),
+      bars: Object.assign({}, d.bars, { offsetNow: d.bars.offset + (mo ? d.bars.slide * Math.sin(TAU * d.bars.slideSpeed * t / m.loop) : 0) }),
       glow: Object.assign({}, d.glow, { tintRgb: M.hexToSrgb(d.glow.tint) || [1, 1, 1] }),
       adj: d.adj, contrast: d.contrast, bands: d.bands, vignette: d.vignette,
       floor: mo ? m.floor : 0, grain: d.grain, grainSeed: mo && m.grainMove ? Math.floor(t * m.grainFps) : 0
@@ -1677,6 +1684,34 @@ const GLAPP = (() => {
         slider({ label: 'Softness', min: 0, max: .5, get: () => gl.knee, set: v => gl.knee = v }),
         slider({ label: 'Radius', min: 0, max: 1, get: () => gl.radius, set: v => gl.radius = v }),
         colorCtl({ label: 'Tint', get: () => M.hexToLch(gl.tint), set: c => gl.tint = M.lchToHex(c.L, c.C, c.H) })]),
+      fxSec('Liquid', doc.liquid, () => {
+        const L = doc.liquid;
+        return [
+          slider({ label: 'Amount', min: 0, max: 1.5, step: .01, get: () => L.amount, set: v => L.amount = v }),
+          slider({ label: 'Scale', min: .5, max: 8, step: .05, get: () => L.scale, set: v => L.scale = v }),
+          slider({ label: 'Direction', min: -90, max: 90, step: 1, fmt: v => Math.round(v) + '°', get: () => L.angle, set: v => L.angle = v }),
+          slider({ label: 'Stretch', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => L.stretch, set: v => L.stretch = v }),
+          slider({ label: 'Detail', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => L.detail, set: v => L.detail = v }),
+          slider({ label: 'Shine', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => L.shine, set: v => L.shine = v }),
+          select({ label: 'Flow in Motion', options: [[0, 'Still'], [1, '1 cycle per clip'], [2, '2 cycles per clip'], [3, '3 cycles per clip'], [4, '4 cycles per clip']], get: () => L.speed, set: v => L.speed = +v, struct: false }),
+          h('button', { class: 'btn sm', onclick: () => { L.seed = Math.floor(Math.random() * 999); changed(); commit(); } }, 'New flow'),
+          TIP('Liquid folds the whole image into flowing, marbled ribbons. Direction and Stretch line the folds up; Shine adds a glossy highlight along the ridges. In Motion it flows in whole cycles, so the loop stays seamless.')];
+      }),
+      fxSec('Bars', doc.bars, () => {
+        const B = doc.bars;
+        return [
+          slider({ label: 'Bars', min: 2, max: 40, step: 1, get: () => B.count, set: v => B.count = v }),
+          slider({ label: 'Angle', min: -90, max: 90, step: 1, fmt: v => Math.round(v) + '°', get: () => B.angle, set: v => B.angle = v }),
+          select({ label: 'Mirror', options: [['off', 'Off'], ['alt', 'Every other bar'], ['inside', 'Inside each bar'], ['all', 'Every bar']], get: () => B.mirror, set: v => B.mirror = v, struct: false }),
+          slider({ label: 'Offset', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => B.offset, set: v => B.offset = v }),
+          slider({ label: 'Gap', min: 0, max: .6, step: .005, fmt: v => Math.round(v * 100) + '%', get: () => B.gap, set: v => B.gap = v }),
+          slider({ label: 'Gap darkness', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => B.gapDark, set: v => B.gapDark = v }),
+          slider({ label: 'Edge softness', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => B.soft, set: v => B.soft = v }),
+          slider({ label: 'Depth', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => B.depth, set: v => B.depth = v }),
+          slider({ label: 'Slide in Motion', min: 0, max: .5, step: .005, fmt: v => v ? Math.round(v * 100) + '%' : 'Off', get: () => B.slide, set: v => B.slide = v }),
+          select({ label: 'Slide speed', options: [[1, '1 cycle per clip'], [2, '2 cycles per clip'], [3, '3 cycles per clip'], [4, '4 cycles per clip']], get: () => B.slideSpeed, set: v => B.slideSpeed = +v, struct: false }),
+          TIP('Bars slices the image into strips. Offset slides neighbouring bars opposite ways. Mirror picks what flips: every other bar, each bar about its own centre line, or every bar. Depth shades each strip like a bevel. In Motion the bars slide back and forth and stay seamless.')];
+      }),
       fxSec('Bands', doc.bands, () => [slider({ label: 'Steps', min: 2, max: 24, step: 1, get: () => doc.bands.steps, set: v => doc.bands.steps = v })]),
       csec('Vignette', 'fx:vignette',
         slider({ label: 'Amount', min: 0, max: 1, fmt: v => (v ? Math.round(v * 100) + '%' : 'Off'), get: () => doc.vignette, set: v => doc.vignette = v })),
@@ -1751,7 +1786,7 @@ const GLAPP = (() => {
         toggle({ label: 'Preview the SVG on the canvas', get: () => ui.vecPreview, set: v => { ui.vecPreview = v; savePrefs(); svgPreviewSoon(true); }, struct: false }),
         h('button', { class: 'btn primary', onclick: () => GL_EXPORT.open() }, 'Export SVG…')),
       csec('What carries over', 'vec:carry',
-        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
+        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, liquid, bars, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
         TIP('In Illustrator use File › Open on the .svg, then File › Save As to keep it as an .ai file.'))
     ];
   }
