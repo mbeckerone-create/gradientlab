@@ -509,3 +509,29 @@ body.maker-on .app { visibility: hidden; }
   .mk-title { display: none; }
   .mk-top { overflow-x: auto; }
 }
+
+/* ── v1.5.1: everything folds; divider between layers and settings ── */
+/* a 6px band in the page colour, edged with a line, splits the layer list from the settings below */
+#leftDyn { border-top: 6px solid var(--s0); box-shadow: 0 -1px 0 var(--line2), inset 0 1px 0 var(--line2); }
+#leftDyn > .psec:first-child { border-top: 0; }
+.fx-sec .fx-head { cursor: pointer; user-select: none; }
+.fx-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--fg); text-align: left; }
+.fx-name h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.fx-name .chev { display: grid; place-items: center; color: var(--fg3); margin-left: auto; margin-right: 6px; transition: transform var(--t) var(--ease); }
+.fx-sec.open .fx-name .chev { transform: rotate(180deg); }
+.fx-head:hover .fx-name .chev, .fx-head:hover .fx-name h4 { color: var(--fg); }
+.fx-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.fx-body.is-off > :not(.muted) { opacity: .5; }
+.fx-sec:not(.open) { gap: 0; }
+
+/* Palette Maker: Gradient / Bars view. Rows are lengths on both sides, so the swap animates smoothly. */
+.mk-stage { flex: 1; min-height: 0; display: grid; grid-template-rows: calc(100% - 76px) 76px; transition: grid-template-rows 560ms cubic-bezier(.65, 0, .25, 1); }
+.mk-main.bars .mk-stage { grid-template-rows: 44px calc(100% - 44px); }
+.mk-stage .mk-big { min-height: 0; flex: none; }
+.mk-stage .mk-stepbar { min-height: 0; }
+.mk-stepcell { height: auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 12px; text-align: left; transition: padding 560ms cubic-bezier(.65, 0, .25, 1); }
+.mk-main.bars .mk-stepcell { justify-content: flex-end; padding: 16px; }
+.mk-cellnum { font: 600 10px var(--mono); opacity: .7; }
+.mk-cellhex { font: 500 12px var(--mono); transition: font-size 560ms cubic-bezier(.65, 0, .25, 1); }
+.mk-main.bars .mk-cellhex { font-size: 15px; }
+.mk-stepcell.sel { box-shadow: inset 0 -3px 0 currentColor; }

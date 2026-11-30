@@ -379,12 +379,12 @@ const GLAPP = (() => {
   const prefs = Object.assign({ theme: 'dark', accent: 0, accentHex: null, ws: 'studio', mode: 'still', tab: 'colour', launched: false, vecStyle: 'editable', vecPreview: false, open: {} }, store.get('gradientLab.ui.v2') || {});
   const ui = {
     mode: ['still', 'motion', 'vector'].includes(prefs.mode) ? prefs.mode : 'still', tab: prefs.tab, sel: null, zoom: 1, panX: 0, panY: 0,
-    open: Object.assign({ transform: false, ptcolour: true, 'sub:ptsettings': false, palette: true, global: false }, prefs.open || {}), bw: 1, bh: 1, fit: 1, time: 0, playing: false, drawing: null, focus: false, vecStyle: prefs.vecStyle, vecPreview: prefs.vecPreview
+    open: Object.assign({ colsource: true, point: true }, prefs.open2 || {}), makerView: prefs.makerView === 'bars' ? 'bars' : 'gradient', bw: 1, bh: 1, fit: 1, time: 0, playing: false, drawing: null, focus: false, vecStyle: prefs.vecStyle, vecPreview: prefs.vecPreview
   };
   let doc = normalize(store.get('gradientlab.session.v4') || roll(1024, null));
   if (!doc.points.length) doc = roll(1024, doc);
   ui.sel = doc.points[0] ? doc.points[0].id : null;
-  const savePrefs = () => store.set('gradientLab.ui.v2', Object.assign(prefs, { mode: ui.mode, tab: ui.tab, vecStyle: ui.vecStyle, vecPreview: ui.vecPreview, open: ui.open }));
+  const savePrefs = () => store.set('gradientLab.ui.v2', Object.assign(prefs, { mode: ui.mode, tab: ui.tab, vecStyle: ui.vecStyle, vecPreview: ui.vecPreview, open2: ui.open }));
   const selPt = () => doc.points.find(p => p.id === ui.sel) || null;
 
   /* ── History ── */
@@ -844,12 +844,22 @@ const GLAPP = (() => {
     d.addEventListener('toggle', () => { ui.open[key] = d.open; savePrefs(); });
     return d;
   }
+  // Effect section: click the name to open or close it (on or off); the switch only turns the effect on or off.
   function fxSec(title, obj, body, onToggle) {
+    const key = 'fx:' + title.toLowerCase();
     const inp = h('input', { type: 'checkbox', 'aria-label': 'Turn ' + title + ' on or off' });
     inp.checked = obj.on;
-    inp.addEventListener('change', () => { obj.on = inp.checked; if (onToggle) onToggle(inp.checked); changed(true); commit(); });
-    const [tips, rest] = splitTips(obj.on ? body() : []);
-    return h('div', { class: 'psec' }, h('div', { class: 'fx-head' }, h('h4', {}, title), ...tips, h('span', { class: 'switch' }, inp, h('span'))), obj.on ? h('div', { class: 'fx-body' }, ...rest) : null);
+    inp.addEventListener('change', () => { obj.on = inp.checked; if (onToggle) onToggle(inp.checked); if (inp.checked) ui.open[key] = true; savePrefs(); changed(true); commit(); });
+    const [tips, rest] = splitTips(body());
+    const open = !!ui.open[key];
+    const bodyEl = h('div', { class: 'fx-body' + (obj.on ? '' : ' is-off') }, obj.on ? null : h('div', { class: 'muted' }, `${title} is off. You can set it up now and switch it on when you want it.`), ...rest);
+    bodyEl.hidden = !open;
+    const name = h('button', { class: 'fx-name', 'aria-expanded': String(open) }, h('h4', {}, title), h('span', { class: 'chev', html: CHEV }));
+    const toggleOpen = () => { ui.open[key] = !ui.open[key]; bodyEl.hidden = !ui.open[key]; name.setAttribute('aria-expanded', String(!!ui.open[key])); wrap.classList.toggle('open', !!ui.open[key]); savePrefs(); };
+    const head = h('div', { class: 'fx-head' }, name, ...tips, h('span', { class: 'switch' }, inp, h('span')));
+    head.addEventListener('click', e => { if (e.target.closest('.switch, .qtip')) return; toggleOpen(); });
+    const wrap = h('div', { class: 'psec fx-sec' + (open ? ' open' : '') }, head, bodyEl);
+    return wrap;
   }
 
   /* ── Inspector: right panel = Colour + Effects (+ Motion / Vector); left panel = points ── */
@@ -876,32 +886,35 @@ const GLAPP = (() => {
     const box = $('#leftDyn'); if (!box) return;
     const sc = $('#left .scroll'), st = sc.scrollTop;
     box.innerHTML = '';
+    // 1) the selected point (open by default), with Transform folded inside
+    const p = selPt();
+    if (!p) box.append(noPoint());
+    else {
+      const i = doc.points.indexOf(p), extra = [];
+      if (p.shape === 1) extra.push(slider({ label: 'Corner', min: 0, max: 1, get: () => p.round, set: v => p.round = v }));
+      if (p.shape === 3) extra.push(slider({ label: 'Sides', min: 3, max: 12, step: 1, get: () => p.sides, set: v => p.sides = v }), slider({ label: 'Star', min: 0, max: .95, get: () => p.star, set: v => p.star = v }));
+      if (p.shape === 4) extra.push(h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: startDraw }, 'Draw shape'), h('button', { class: 'btn sm', onclick: () => { p.custom = { closed: false, verts: [] }; changed(true); commit(); } }, 'Reset shape')),
+        TIP(p.custom.closed ? 'Drag a vertex to move it. Double-click an edge to add a vertex.' : 'Click on the canvas to drop up to 16 vertices. Enter closes the shape, Esc cancels, Backspace removes the last one.'));
+      box.append(csec(h('span', { class: 'pt-head' }, h('span', { class: 'pt-sw', style: `background:${ptHex(p)}` }), `Point ${i + 1}`), 'point',
+        select({ label: 'Shape', inline: true, options: SHAPES.map((sh, k) => [k, sh]), get: () => p.shape, set: v => { v = +v; if (v === 4 && !p.custom.verts.length) { startDraw(); return; } p.shape = v; } }),
+        select({ label: 'Blend Mode', inline: true, options: BLENDS.map((bl, k) => [k, bl]), get: () => p.blend, set: v => p.blend = +v, struct: false }),
+        ...extra,
+        csec('Transform', 'sub:transform',
+          slider({ label: 'X', min: -.25, max: 1.25, step: .001, fmt: v => Math.round(v * 100) + '%', get: () => p.x, set: v => p.x = v }),
+          slider({ label: 'Y', min: -.25, max: 1.25, step: .001, fmt: v => Math.round(v * 100) + '%', get: () => p.y, set: v => p.y = v }),
+          slider({ label: 'Width', min: .01, max: 2, step: .005, get: () => p.sx, set: v => p.sx = v }),
+          slider({ label: 'Height', min: .01, max: 2, step: .005, get: () => p.sy, set: v => p.sy = v }),
+          slider({ label: 'Rotation', min: -180, max: 180, step: 1, fmt: v => Math.round(v) + '°', get: () => ((p.rot * 180 / Math.PI + 540) % 360) - 180, set: v => p.rot = v * Math.PI / 180 }),
+          slider({ label: 'Falloff', min: .2, max: 8, step: .05, get: () => p.falloff, set: v => p.falloff = v }),
+          slider({ label: 'Opacity', min: 0, max: 1, fmt: v => Math.round(v * 100) + '%', get: () => p.opacity, set: v => p.opacity = v }))));
+    }
+    // 2) Arrange points at the bottom, closed by default
     const arranged = ui.lastArrange && ui.arrangeSig === posSig() ? ui.lastArrange : null;
-    box.append(sec('Arrange points',
+    box.append(csec('Arrange points', 'arrange',
       TIP('Flow lines the points up along the palette angle, Scatter places them at random, and Bloom grows them from the centre. In Free and Wheel colour the points keep their colours. Points sets how many there are: right after an arrangement it re-arranges at the new count.'),
       h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
       slider({ label: 'Points', min: 1, max: 16, step: 1, get: () => doc.points.length, set: v => setPointCount(v), onCommit: () => buildInspector() }),
       slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v })));
-    const p = selPt();
-    if (!p) { box.append(noPoint()); sc.scrollTop = st; return; }
-    const i = doc.points.indexOf(p), extra = [];
-    if (p.shape === 1) extra.push(slider({ label: 'Corner', min: 0, max: 1, get: () => p.round, set: v => p.round = v }));
-    if (p.shape === 3) extra.push(slider({ label: 'Sides', min: 3, max: 12, step: 1, get: () => p.sides, set: v => p.sides = v }), slider({ label: 'Star', min: 0, max: .95, get: () => p.star, set: v => p.star = v }));
-    if (p.shape === 4) extra.push(h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: startDraw }, 'Draw shape'), h('button', { class: 'btn sm', onclick: () => { p.custom = { closed: false, verts: [] }; changed(true); commit(); } }, 'Reset shape')),
-      TIP(p.custom.closed ? 'Drag a vertex to move it. Double-click an edge to add a vertex.' : 'Click on the canvas to drop up to 16 vertices. Enter closes the shape, Esc cancels, Backspace removes the last one.'));
-    box.append(
-      sec(h('span', { class: 'pt-head' }, h('span', { class: 'pt-sw', style: `background:${ptHex(p)}` }), `Point ${i + 1}`),
-        select({ label: 'Shape', inline: true, options: SHAPES.map((s, k) => [k, s]), get: () => p.shape, set: v => { v = +v; if (v === 4 && !p.custom.verts.length) { startDraw(); return; } p.shape = v; } }),
-        select({ label: 'Blend Mode', inline: true, options: BLENDS.map((b, k) => [k, b]), get: () => p.blend, set: v => p.blend = +v, struct: false }),
-        ...extra),
-      csec('Transform', 'transform',
-        slider({ label: 'X', min: -.25, max: 1.25, step: .001, fmt: v => Math.round(v * 100) + '%', get: () => p.x, set: v => p.x = v }),
-        slider({ label: 'Y', min: -.25, max: 1.25, step: .001, fmt: v => Math.round(v * 100) + '%', get: () => p.y, set: v => p.y = v }),
-        slider({ label: 'Width', min: .01, max: 2, step: .005, get: () => p.sx, set: v => p.sx = v }),
-        slider({ label: 'Height', min: .01, max: 2, step: .005, get: () => p.sy, set: v => p.sy = v }),
-        slider({ label: 'Rotation', min: -180, max: 180, step: 1, fmt: v => Math.round(v) + '°', get: () => ((p.rot * 180 / Math.PI + 540) % 360) - 180, set: v => p.rot = v * Math.PI / 180 }),
-        slider({ label: 'Falloff', min: .2, max: 8, step: .05, get: () => p.falloff, set: v => p.falloff = v }),
-        slider({ label: 'Opacity', min: 0, max: 1, fmt: v => Math.round(v * 100) + '%', get: () => p.opacity, set: v => p.opacity = v })));
     sc.scrollTop = st;
   }
   // Arrange points. Same seed while you slide Points, so the layout grows or shrinks instead of jumping.
@@ -977,7 +990,7 @@ const GLAPP = (() => {
   }
   function inspColour() {
     const p = selPt(), out = [];
-    out.push(sec('Colour source', TIP(SOURCE_HINT[doc.colorMode]),
+    out.push(csec('Colour source', 'colsource', TIP(SOURCE_HINT[doc.colorMode]),
       seg({ label: 'Colour source', options: [['free', 'Free'], ['wheel', 'Wheel'], ['palette', 'Palette']], get: () => doc.colorMode, set: setColorMode })));
     out.push(h('div', { class: 'psec pt-sec' }, pointPicker()));
     out.push(p ? pointColourSec(p) : noPoint());
@@ -1031,16 +1044,17 @@ const GLAPP = (() => {
     Object.entries(MOODS).forEach(([k, v]) => moods.append(h('button', { class: 'mood-chip', 'aria-pressed': String(hm.mood === k), onclick: () => { applyMood(doc, k); changed(true); commit(); } }, h('i', { style: `background:${moodSwatch(k)}` }), v[0])));
     const swatches = h('div', { class: 'swrow' });
     doc.points.forEach((q, i) => swatches.append(h('button', { class: 'swatch-b' + (q.id === ui.sel ? ' sel' : ''), title: 'Point ' + (i + 1), 'aria-label': 'Select point ' + (i + 1), style: `background:${ptHex(q)}`, onclick: () => selectPoint(q.id) })));
-    const wheelSec = sec('Wheel', wheel(), swatches,
+    const wheelSec = csec('Wheel', 'wheel', wheel(), swatches,
       TIP(hm.mode === 'custom' ? 'Custom: drag each colour on the wheel on its own.' : 'Drag any colour on the wheel and the others follow the rule. Distance from the centre sets how vivid it is.'));
+    const wheelBody = wheelSec.querySelector('.csec-body');
     if (hm.mode !== 'custom') {
-      wheelSec.append(slider({ label: 'Base hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => hm.base * 360, set: v => { hm.base = v / 360; applyHarmony(doc); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }));
-      if (!['mono', 'shades'].includes(hm.mode)) wheelSec.append(slider({ label: 'Spread', min: 0, max: .5, step: .005, fmt: v => Math.round(v * 360) + '°', get: () => hm.spread, set: v => { hm.spread = v; applyHarmony(doc); } }));
-      wheelSec.append(h('div', { class: 'row' },
+      wheelBody.append(slider({ label: 'Base hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => hm.base * 360, set: v => { hm.base = v / 360; applyHarmony(doc); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }));
+      if (!['mono', 'shades'].includes(hm.mode)) wheelBody.append(slider({ label: 'Spread', min: 0, max: .5, step: .005, fmt: v => Math.round(v * 360) + '°', get: () => hm.spread, set: v => { hm.spread = v; applyHarmony(doc); } }));
+      wheelBody.append(h('div', { class: 'row' },
         h('button', { class: 'btn sm', onclick: () => { doc.points.forEach((q, i) => q.slot = i); applyHarmony(doc); changed(true); commit(); } }, 'Spread points evenly'),
         h('button', { class: 'btn sm', onclick: () => { hm.base = (hm.base + 30 / 360) % 1; applyHarmony(doc); changed(true); commit(); } }, 'Rotate 30°')));
     }
-    return [wheelSec, sec('Colour rule', TIP('Rules decide how the point hues relate around the wheel, like Adobe Color.'), rules), sec('Mood', TIP('Moods set how light and how vivid the colours are.'), moods)];
+    return [wheelSec, csec('Colour rule', 'rules', TIP('Rules decide how the point hues relate around the wheel, like Adobe Color.'), rules), csec('Mood', 'mood', TIP('Moods set how light and how vivid the colours are.'), moods)];
   }
   let wheelImg = null;
   function wheel() {
@@ -1305,10 +1319,12 @@ const GLAPP = (() => {
         h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Steps'), stepsSeg),
         h('div', { class: 'mk-exp' }, ...[['png', 'PNG'], ['svg', 'SVG'], ['ase', 'Adobe .ase'], ['json', 'JSON'], ['css', 'Copy CSS'], ['hex', 'Copy hex']].map(([k, l]) => h('button', { class: 'btn sm', onclick: () => exportSwatches(k) }, l)))));
     // main preview
-    const hexes = GL_PAL.steps(P.anchors, makerSteps, lin);
-    const main = h('main', { class: 'mk-main' },
-      h('div', { class: 'mk-big', style: `background:${GL_PAL.css(P.anchors, 90, 32, lin)}` }),
-      h('div', { class: 'mk-stepbar' }, ...hexes.map(hx => h('button', { class: 'mk-stepcell', style: `background:${hx};color:${M.hexToLch(hx).L > .64 ? '#16161c' : '#ffffff'}`, title: `Copy ${hx}`, onclick: () => copyText(hx, `Copied ${hx}`) }, hx))),
+    // one bar per keyframe; Bars view swaps the space: bars grow up, the gradient shrinks to a strip on top
+    const keyHex = P.anchors.map(a => M.lchToHex(a.l, a.c, M.wrapHue(a.h)));
+    const main = h('main', { class: 'mk-main' + (ui.makerView === 'bars' ? ' bars' : '') },
+      h('div', { class: 'mk-stage' }, h('div', { class: 'mk-big', style: `background:${GL_PAL.css(P.anchors, 90, 32, lin)}` }),
+      h('div', { class: 'mk-stepbar' }, ...keyHex.map((hx, i) => h('button', { class: 'mk-stepcell' + (i === ui.kf ? ' sel' : ''), style: `background:${hx};color:${M.hexToLch(hx).L > .64 ? '#16161c' : '#ffffff'}`, title: `Keyframe ${i + 1}: copy ${hx}`, onclick: () => copyText(hx, `Copied ${hx}`) },
+        h('span', { class: 'mk-cellnum' }, String(i + 1)), h('span', { class: 'mk-cellhex' }, hx))))),
       h('div', { class: 'mk-meta' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'muted' }, `${P.source} · ${n} keyframes · ${lin ? 'linear' : 'smooth'}`)));
     // controls
     const setCount = k => { P.anchors = GL_PAL.resample(P.anchors, k, lin); ui.kf = Math.min(ui.kf, k - 1); makerEdit(); commit(); changed(true); };
@@ -1319,7 +1335,12 @@ const GLAPP = (() => {
       h('span', { class: 'mono', title: 'Keyframes' }, String(n)),
       h('button', { class: 'btn sm ghost icon-btn', 'aria-label': 'More keyframes', disabled: n >= 8 ? true : null, onclick: () => setCount(n + 1) }, '+'));
     const CW = 380, CH = 130;
+    const viewSeg = pickSeg([['gradient', 'Gradient'], ['bars', 'Bars']], ui.makerView === 'bars' ? 'bars' : 'gradient', v => {
+      ui.makerView = v; prefs.makerView = v; savePrefs();
+      main.classList.toggle('bars', v === 'bars');   // class change only, so the swap animates
+    });
     const ctrl = h('aside', { class: 'mk-ctrl' },
+      h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'View'), viewSeg)),
       h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, sw, count)),
       h('div', { class: 'mk-card' },
         h('div', { class: 'mk-pair' },
@@ -1371,7 +1392,7 @@ const GLAPP = (() => {
         slider({ label: 'Radius', min: 0, max: 1, get: () => gl.radius, set: v => gl.radius = v }),
         colorCtl({ label: 'Tint', get: () => M.hexToLch(gl.tint), set: c => gl.tint = M.lchToHex(c.L, c.C, c.H) })]),
       fxSec('Bands', doc.bands, () => [slider({ label: 'Steps', min: 2, max: 24, step: 1, get: () => doc.bands.steps, set: v => doc.bands.steps = v })]),
-      sec(null, h('div', { class: 'fx-head' }, h('h4', {}, 'Vignette')),
+      csec('Vignette', 'fx:vignette',
         slider({ label: 'Amount', min: 0, max: 1, fmt: v => (v ? Math.round(v * 100) + '%' : 'Off'), get: () => doc.vignette, set: v => doc.vignette = v })),
       fxSec('Warp', w, () => [
         seg({ label: 'Warp mode', options: [['grid', 'Grid'], ['pins', 'Pins']], get: () => w.mode, set: v => w.mode = v }),
@@ -1396,11 +1417,11 @@ const GLAPP = (() => {
     LED_SIZES.forEach(([n, w, hh]) => sizeGrid.append(h('button', { class: 'btn sm' + (doc.w === w && doc.h === hh ? ' primary' : ''), onclick: () => setCanvasSize(w, hh) }, `${n} · ${w}×${hh}`)));
     sizeGrid.append(h('button', { class: 'btn sm', onclick: e => openCanvasPop(e.currentTarget) }, 'Custom size…'));
     return [
-      sec('Loop',
+      csec('Loop', 'mo:loop',
         slider({ label: 'Loop length', min: 5, max: 300, step: 1, fmt: mmss, get: () => m.loop, set: v => { m.loop = v; clampTime(); updateTimeline(); } }),
         select({ label: 'Frame rate', options: [24, 25, 30, 50, 60].map(f => [f, f + ' fps']), get: () => m.fps, set: v => { m.fps = +v; updateTimeline(); }, struct: false }),
         TIP('Every movement completes a whole number of cycles per loop, so the last frame flows straight back into the first.')),
-      sec('Movement',
+      csec('Movement', 'mo:move',
         slider({ label: 'Drift', min: 0, max: .3, step: .002, get: () => m.drift, set: v => m.drift = v }),
         slider({ label: 'Pulse', min: 0, max: .3, step: .002, fmt: v => '±' + Math.round(v * 100) + '%', get: () => m.pulse, set: v => m.pulse = v }),
         slider({ label: 'Sway', min: 0, max: 45, step: .5, fmt: v => '±' + v.toFixed(1) + '°', get: () => m.sway, set: v => m.sway = v }),
@@ -1409,15 +1430,15 @@ const GLAPP = (() => {
         doc.colorMode === 'palette'
           ? select({ label: 'Colour flow along the palette', options: [[0, 'Off'], [1, '1 pass per loop'], [2, '2 passes per loop'], [3, '3 passes per loop'], [4, '4 passes per loop']], get: () => doc.palette.flow, set: v => doc.palette.flow = +v, struct: false })
           : TIP('Colour flow (points travelling through a palette) is available when Colour source is set to Palette.')),
-      p ? sec('Selected point',
+      p ? csec('Selected point', 'mo:point',
         slider({ label: 'Drift amount', min: 0, max: 3, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => p.mo.amt, set: v => p.mo.amt = v }),
         h('button', { class: 'btn sm', onclick: () => { const a = p.mo.amt; p.mo = randMo(); p.mo.amt = a; changed(); commit(); } }, 'New motion path')) : null,
-      sec('Film & LED',
+      csec('Film & LED', 'mo:film',
         toggle({ label: 'Moving grain', get: () => m.grainMove, set: v => m.grainMove = v }),
         m.grainMove ? select({ label: 'Grain rate', options: [6, 12, 24, 30, 60].map(f => [f, f + ' per second']), get: () => m.grainFps, set: v => m.grainFps = +v, struct: false }) : null,
         slider({ label: 'Black floor', min: 0, max: .08, step: .001, fmt: v => (v * 100).toFixed(1) + '%', get: () => m.floor, set: v => m.floor = v }),
         TIP('Black floor lifts the deepest shadows a little so dark gradients don’t break into blocks on LED panels. Moving grain needs more bitrate; turn it off for smaller files.')),
-      sec('LED canvas', sizeGrid)
+      csec('LED canvas', 'mo:led', sizeGrid)
     ];
   }
   function inspVector() {
@@ -1427,10 +1448,10 @@ const GLAPP = (() => {
     const cards = h('div', { class: 'cards' });
     opts.forEach(([k, t, d]) => cards.append(h('button', { class: 'card-opt', 'aria-pressed': String(ui.vecStyle === k), onclick: () => { ui.vecStyle = k; savePrefs(); buildInspector(); } }, h('i', { class: 'dot' }), h('div', {}, h('b', {}, t), h('span', {}, d)))));
     return [
-      sec('Illustrator export', cards,
+      csec('Illustrator export', 'vec:export', cards,
         toggle({ label: 'Preview the SVG on the canvas', get: () => ui.vecPreview, set: v => { ui.vecPreview = v; savePrefs(); svgPreviewSoon(true); }, struct: false }),
         h('button', { class: 'btn primary', onclick: () => GL_EXPORT.open() }, 'Export SVG…')),
-      sec('What carries over',
+      csec('What carries over', 'vec:carry',
         TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, bands and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
         TIP('In Illustrator use File › Open on the .svg, then File › Save As to keep it as an .ai file.'))
     ];

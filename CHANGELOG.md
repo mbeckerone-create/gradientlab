@@ -8,6 +8,13 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.6.0 · 2026-11-29
+
+- Every section in the Layers panel, Colour tab and Effects tab folds open and closed, and most start closed. Motion and Vector sections fold too.
+- Effects fold by name: click "Grain" to close it even while it is on. The switch only turns the effect on or off, and switching an effect on opens it. An effect that is off can still be opened to set it up.
+- Layers panel order: the layer list, then a divider, then the selected point (Shape, Blend Mode, with Transform folded inside), with Arrange points at the bottom, closed.
+- Palette Maker: a View switch at the top of the right column toggles Gradient and Bars. Bars mode animates the bars up to fill the preview while the gradient shrinks to a strip on top. There is one bar per keyframe.
+
 ## 1.5.0 · 2026-11-29
 
 Works through `design/gradient-lab-todo.md`.
