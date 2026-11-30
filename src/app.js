@@ -2150,8 +2150,16 @@ const GLAPP = (() => {
     refresh();
     return box;
   }
+  // Every project opens the same way: Colour tab with the Wheel open, the selected
+  // point folded and Arrange points open; the Palette Maker opens on its Wheel tab.
+  function resetPanels() {
+    Object.assign(ui.open, { wheel: true, point: false, arrange: true });
+    ui.tab = TABS[ui.mode].includes('colour') ? 'colour' : ui.tab; ui.mkTab = prefs.mkTab = 'wheel';
+    savePrefs(); refreshLeft(); buildTabs(); buildInspector();
+  }
   function closeWelcome() {
     const el = $('#welcome'); if (!welcomeOpen) return;
+    resetPanels();
     welcomeOpen = false; el.classList.remove('in');
     setTimeout(() => { if (!welcomeOpen) { el.hidden = true; el.innerHTML = ''; } }, 260);
     requestAnimationFrame(() => { layoutBoard(); placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
