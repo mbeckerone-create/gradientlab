@@ -862,3 +862,29 @@ html.output-mode #app, html.output-mode .welcome, html.output-mode .maker { disp
 #btnOutput.ndi-on .out-dot { background: #ff5a5f; }
 .pop.pop-output { width: 300px; }
 .pop .ndi-status.on { color: #3ecf8e; }
+
+/* ── Palette Maker › Image ── */
+.mk-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 16px; border: 1.5px dashed var(--line2); border-radius: var(--r-pop-in, 10px); text-align: center; color: var(--fg2, var(--muted)); cursor: pointer; transition: border-color .2s, background .2s; }
+.mk-drop:hover, .mk-drop:focus-visible { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.mk-drop b { color: var(--fg); font-weight: 600; }
+.mk-drop span { font-size: 12px; }
+.mk-drop-ic .i { width: 26px; height: 26px; }
+.mk-img { position: relative; width: 100%; max-height: 260px; border-radius: 8px; overflow: hidden; background: var(--s1); }
+.mk-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; user-select: none; }
+.mk-img-ov { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.mk-img-ov .mk-dot { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); pointer-events: none; }
+.mk-img-ov .mk-ln { stroke: #fff; stroke-width: 2; stroke-dasharray: 5 4; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .7)); pointer-events: none; }
+.mk-img-ov .mk-end { fill: rgb(255 255 255 / .18); stroke: #fff; stroke-width: 2.5; cursor: grab; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .6)); }
+#makerPage.drop-on::after { content: 'Drop the image to make a palette'; position: fixed; inset: 12px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in oklab, var(--s0) 82%, transparent); color: var(--fg); font-size: 18px; font-weight: 600; pointer-events: none; }
+
+/* ── One-press keyframing (Motion) ── */
+.key-box { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: var(--b) solid var(--line); }
+.key-row { gap: 6px; }
+.key-row .key-add { flex: 1; justify-content: center; gap: 6px; }
+.key-row .key-add kbd { font: 500 10.5px var(--mono); padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .18); }
+.tool.tool-key { color: var(--accent); }
+.tool.tool-key:hover { background: color-mix(in oklab, var(--accent) 16%, transparent); }
+.psec.key-sec { padding-top: 10px; }
+.psec.key-sec .key-box { border-bottom: 0; padding-bottom: 0; }
+.key-row .icon-btn { flex: none; width: 28px; padding: 0; justify-content: center; font-size: 15px; }
+.key-row .key-add { min-width: 0; overflow: hidden; white-space: nowrap; }

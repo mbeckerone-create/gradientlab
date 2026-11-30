@@ -113,6 +113,7 @@ const GLAPP = (() => {
       blur: { on: false, amount: .25 },
       glow: { on: false, intensity: .5, threshold: .62, knee: .25, radius: .3, tint: '#ffffff' },
       liquid: { on: false, amount: .45, scale: 2.4, angle: -35, stretch: .55, detail: .5, shine: .25, speed: 1, seed: 7 },
+      shimmer: { on: false, amount: .55, angle: 24, width: .16, soft: .7, spacing: 1, pos: .3, speed: 2, sparkle: .25, mask: .4, tint: '#ffffff' },
       bars: { on: false, count: 7, angle: -28, gap: .04, soft: .3, depth: .5, offset: .18, mirror: 'alt', gapDark: .85, slide: .1, slideSpeed: 1 },
       bands: { on: false, steps: 6 },
       grain: { on: false, preset: 'fine', amount: .07, size: 1.1, rough: .35, color: .12, resp: .6, bite: .55, seed: 7 },
@@ -155,6 +156,7 @@ const GLAPP = (() => {
     const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 5, .25) };
     const g = d.glow || {}; o.glow = { on: bool(g.on, false), intensity: num(g.intensity, 0, 3, .5), threshold: num(g.threshold, 0, 1, .62), knee: num(g.knee, 0, .5, .25), radius: num(g.radius, 0, 1, .3), tint: M.validHex(g.tint, '#ffffff') };
     const lq = d.liquid || {}; o.liquid = { on: bool(lq.on, false), amount: num(lq.amount, 0, 1.5, .45), scale: num(lq.scale, .5, 8, 2.4), angle: num(lq.angle, -180, 180, -35), stretch: num(lq.stretch, 0, 1, .55), detail: num(lq.detail, 0, 1, .5), shine: num(lq.shine, 0, 1, .25), speed: Math.round(num(lq.speed, 0, 4, 1)), seed: Math.round(num(lq.seed, 0, 999, 7)) };
+    const sh = d.shimmer || {}; o.shimmer = { on: bool(sh.on, false), amount: num(sh.amount, 0, 1.5, .55), angle: num(sh.angle, -90, 90, 24), width: num(sh.width, .01, .8, .16), soft: num(sh.soft, 0, 1, .7), spacing: num(sh.spacing, .3, 3, 1), pos: num(sh.pos, 0, 1, .3), speed: Math.round(num(sh.speed, 1, 8, 2)), sparkle: num(sh.sparkle, 0, 1, .25), mask: num(sh.mask, 0, 1, .4), tint: M.validHex(sh.tint, '#ffffff') };
     const br = d.bars || {}; o.bars = { on: bool(br.on, false), count: Math.round(num(br.count, 2, 40, 7)), angle: num(br.angle, -90, 90, -28), gap: num(br.gap, 0, .6, .04), soft: num(br.soft, 0, 1, .3), depth: num(br.depth, 0, 1, .5), offset: num(br.offset, 0, 1, .18), mirror: ['off', 'alt', 'inside', 'all'].includes(br.mirror) ? br.mirror : 'alt', gapDark: num(br.gapDark, 0, 1, .85), slide: num(br.slide, 0, .5, .1), slideSpeed: Math.round(num(br.slideSpeed, 1, 4, 1)) };
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
     const gr = d.grain || {}; const gp = GRAIN_PRESETS[gr.preset] ? gr.preset : 'fine';
@@ -513,6 +515,8 @@ const GLAPP = (() => {
       blendPow: d.blendPow, magnet: d.magnet, aspect, warp: d.warp, blur: d.blur,
       // Liquid flows and Bars slide in whole cycles per clip, so loops stay seamless
       liquid: Object.assign({}, d.liquid, { phase: mo ? TAU * d.liquid.speed * t / m.loop : 0 }),
+      // Shimmer sweeps whole periods per clip, so the glint is back where it started when the loop wraps
+      shimmer: Object.assign({}, d.shimmer, { phase: mo ? d.shimmer.speed * t / m.loop : d.shimmer.pos, tintRgb: M.hexToSrgb(d.shimmer.tint) || [1, 1, 1] }),
       bars: Object.assign({}, d.bars, { offsetNow: d.bars.offset + (mo ? d.bars.slide * Math.sin(TAU * d.bars.slideSpeed * t / m.loop) : 0) }),
       glow: Object.assign({}, d.glow, { tintRgb: M.hexToSrgb(d.glow.tint) || [1, 1, 1] }),
       adj: d.adj, contrast: d.contrast, bands: d.bands, vignette: d.vignette,
@@ -892,6 +896,12 @@ const GLAPP = (() => {
     shapeBtn.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(shapeHoldT); shapeFlyout(shapeBtn); });
     bar.append(btn('move', 'Move', 'V', TOOL_ICONS.move), btn('hand', 'Hand', 'H', TOOL_ICONS.hand), h('span', { class: 'tool-sep' }), shapeBtn,
       btn('transform', 'Transform all points', 'T', TOOL_ICONS.transform), btn('pins', 'Warp pins', 'W', TOOL_ICONS.pins), h('span', { class: 'tool-sep' }), btn('zoom', 'Zoom', 'Z', TOOL_ICONS.zoom));
+    // Motion: one-press keyframing for the selected point
+    if (ui.mode === 'motion') {
+      const kb = h('button', { class: 'tool tool-key', title: 'Add a keyframe for the selected point (K)', 'aria-label': 'Add a keyframe for the selected point (K)', html: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 21 12 12 21 3 12z"/><path d="M12 9v6M9 12h6"/></svg>' });
+      kb.addEventListener('click', () => keyAndStep());
+      bar.append(h('span', { class: 'tool-sep' }), kb);
+    }
   }
   // bounding box of every visible point (board px), for the Transform tool
   function groupBox() {
@@ -1163,7 +1173,7 @@ const GLAPP = (() => {
   }
   function syncInspector() { live.forEach(f => f()); }
   let lastStructKey = '';
-  function structKey() { const p = selPt(); return p ? [p.id, p.shape, p.fill, p.custom.closed].join() : ''; }
+  function structKey() { const p = selPt(); return p ? [p.id, p.shape, p.fill, p.custom.closed, ui.mode === 'motion' ? p.keys.length : ''].join() : ''; }
   function buildInspectorIfStructural() { if (structKey() !== lastStructKey) buildInspector(); else syncInspector(); }
 
   /* ── Controls ── */
@@ -1324,6 +1334,20 @@ const GLAPP = (() => {
       if (p.shape === 3) extra.push(slider({ label: 'Sides', min: 3, max: 12, step: 1, get: () => p.sides, set: v => p.sides = v }), slider({ label: 'Star', min: 0, max: .95, get: () => p.star, set: v => p.star = v }));
       if (p.shape === 4) extra.push(h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: startDraw }, 'Draw shape'), h('button', { class: 'btn sm', onclick: () => { p.custom = { closed: false, verts: [] }; changed(true); commit(); } }, 'Reset shape')),
         TIP(p.custom.closed ? 'Drag a vertex to move it. Double-click an edge to add a vertex.' : 'Click on the canvas to drop up to 16 vertices. Enter closes the shape, Esc cancels, Backspace removes the last one.'));
+      const keyRow = ui.mode === 'motion' ? (() => {
+        const stepSel = h('select', { class: 'sel-ctl', 'aria-label': 'After adding a keyframe, move the playhead ahead by' }, KEY_STEPS.map(([v, l]) => h('option', { value: v }, l)));
+        stepSel.value = String(keyStep());
+        stepSel.addEventListener('change', () => { prefs.keyStep = +stepSel.value; savePrefs(); });
+        const nk = p.keys.length;
+        return h('div', { class: 'key-box' },
+          h('div', { class: 'row key-row' },
+            h('button', { class: 'btn sm primary key-add', title: 'Keyframe this point at the playhead (K)', onclick: () => keyAndStep(), html: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 21 12 12 21 3 12z"/><path d="M12 9v6M9 12h6"/></svg><span>Add keyframe</span><kbd>K</kbd>' }),
+            h('button', { class: 'btn sm ghost icon-btn', title: 'Previous keyframe', 'aria-label': 'Previous keyframe', disabled: nk ? null : true, onclick: () => jumpKey(p, -1) }, '‹'),
+            h('button', { class: 'btn sm ghost icon-btn', title: 'Next keyframe', 'aria-label': 'Next keyframe', disabled: nk ? null : true, onclick: () => jumpKey(p, 1) }, '›')),
+          h('div', { class: 'field-row' }, h('label', {}, 'Then jump ahead'), stepSel),
+          h('div', { class: 'hint' }, nk ? `${nk} keyframe${nk === 1 ? '' : 's'}. Move the point at a new time and press K to add another.` : 'Press K to key where the point is now, move it, then press K again.'));
+      })() : null;
+      if (keyRow) box.append(h('div', { class: 'psec key-sec' }, keyRow));
       box.append(csec(h('span', { class: 'pt-head' }, h('span', { class: 'pt-sw', style: `background:${ptHex(p)}` }), `Point ${i + 1}`), 'point',
         select({ label: 'Shape', inline: true, options: SHAPES.map((sh, k) => [k, sh]), get: () => p.shape, set: v => { v = +v; if (v === 4 && !p.custom.verts.length) { startDraw(); return; } p.shape = v; } }),
         select({ label: 'Blend Mode', inline: true, options: BLENDS.map((bl, k) => [k, bl]), get: () => p.blend, set: v => p.blend = +v, struct: false }),
@@ -1726,6 +1750,22 @@ const GLAPP = (() => {
     renderMakerPage();
     const b = $('#makerPage .mk-back'); if (b) b.focus();
   }
+  // drop or paste a picture anywhere on the Palette Maker to make a palette from it
+  {
+    const pg = $('#makerPage'), hasFiles = e => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
+    pg.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); pg.classList.add('drop-on'); });
+    pg.addEventListener('dragleave', e => { if (!pg.contains(e.relatedTarget)) pg.classList.remove('drop-on'); });
+    pg.addEventListener('drop', e => {
+      if (!hasFiles(e)) return; e.preventDefault(); pg.classList.remove('drop-on');
+      const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type));
+      if (f) loadMakerImage(f); else toast('Drop an image file: JPG, PNG or WebP.');
+    });
+    document.addEventListener('paste', e => {
+      if (!makerOpen || (e.target && e.target.matches && e.target.matches('input, textarea'))) return;
+      const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type));
+      if (f) { e.preventDefault(); loadMakerImage(f); }
+    });
+  }
   function closeMaker() {
     makerOpen = false; $('#makerPage').hidden = true; document.body.classList.remove('maker-on');
     refreshLeft(); renderLayers(); buildTabs(); buildInspector(); layoutBoard(); requestRender();
@@ -1869,6 +1909,167 @@ const GLAPP = (() => {
       inp, h('button', { class: 'btn primary', onclick: save }, 'Save'))], 'pop-save');
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
   }
+  /* ── Palette Maker › Image: colours from a picture ──
+     Dominant: k-means in OKLab finds the main colours (optionally favouring vivid ones).
+     Along a line: samples colours in order between two handles you drag on the picture.
+     The picture stays in memory only; the palette is what gets saved. */
+  let mkImg = null;
+  function loadMakerImage(file) {
+    if (!file || !/^image\//.test(file.type || '')) { toast('That file is not an image.'); return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const S = 160, sc = Math.min(1, S / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * sc)), hh = Math.max(1, Math.round(img.naturalHeight * sc));
+      const c = document.createElement('canvas'); c.width = w; c.height = hh;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, hh);
+      const px = ctx.getImageData(0, 0, w, hh).data, lab = new Float32Array(w * hh * 3), ok = new Uint8Array(w * hh);
+      for (let i = 0; i < w * hh; i++) {
+        const L = M.linToLab(M.toLin(px[i * 4] / 255), M.toLin(px[i * 4 + 1] / 255), M.toLin(px[i * 4 + 2] / 255));
+        lab[i * 3] = L[0]; lab[i * 3 + 1] = L[1]; lab[i * 3 + 2] = L[2]; ok[i] = px[i * 4 + 3] > 127 ? 1 : 0;
+      }
+      if (mkImg) URL.revokeObjectURL(mkImg.url);
+      mkImg = { url, name: (file.name || 'Image').replace(/\.[^.]+$/, '').slice(0, 60) || 'Image', w, h: hh, lab, ok, ar: img.naturalWidth / img.naturalHeight, line: [[.06, .5], [.94, .5]] };
+      ui.mkTab = 'image'; prefs.mkTab = 'image'; savePrefs();
+      imageToPalette(true);
+      toast(`Made a palette from “${mkImg.name}”.`);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that image. Try a JPG, PNG or WebP.', 'warn'); };
+    img.src = url;
+  }
+  // main colours: seeded k-means++ in OKLab, so the same picture always gives the same palette
+  function dominantColours(k, vivid) {
+    const { lab, ok, w, h: hh } = mkImg, N = w * hh, idx = [];
+    for (let i = 0; i < N; i++) if (ok[i]) idx.push(i);
+    if (!idx.length) return [];
+    const wt = new Float32Array(N);
+    idx.forEach(i => { const c = Math.hypot(lab[i * 3 + 1], lab[i * 3 + 2]); wt[i] = vivid ? .25 + c * 9 : 1; });
+    const d2 = (i, c) => { const a = lab[i * 3] - c[0], b = lab[i * 3 + 1] - c[1], e = lab[i * 3 + 2] - c[2]; return a * a + b * b + e * e; };
+    const rnd = M.mulberry32(7), cents = [];
+    let pick = idx[Math.floor(rnd() * idx.length)];
+    cents.push([lab[pick * 3], lab[pick * 3 + 1], lab[pick * 3 + 2]]);
+    const best = new Float32Array(N).fill(1e9);
+    while (cents.length < k) {
+      let sum = 0; const c = cents[cents.length - 1];
+      idx.forEach(i => { best[i] = Math.min(best[i], d2(i, c)); sum += best[i] * wt[i]; });
+      if (sum <= 0) break;
+      let r = rnd() * sum; pick = idx[idx.length - 1];
+      for (const i of idx) { r -= best[i] * wt[i]; if (r <= 0) { pick = i; break; } }
+      cents.push([lab[pick * 3], lab[pick * 3 + 1], lab[pick * 3 + 2]]);
+    }
+    const asg = new Int32Array(N);
+    for (let it = 0; it < 14; it++) {
+      const acc = cents.map(() => [0, 0, 0, 0]);
+      idx.forEach(i => {
+        let bi = 0, bd = 1e9; cents.forEach((c, j) => { const d = d2(i, c); if (d < bd) { bd = d; bi = j; } });
+        asg[i] = bi; const A = acc[bi], ww = wt[i]; A[0] += lab[i * 3] * ww; A[1] += lab[i * 3 + 1] * ww; A[2] += lab[i * 3 + 2] * ww; A[3] += ww;
+      });
+      cents.forEach((c, j) => { const A = acc[j]; if (A[3] > 0) { c[0] = A[0] / A[3]; c[1] = A[1] / A[3]; c[2] = A[2] / A[3]; } });
+    }
+    // how much of the picture each colour covers, and the pixel closest to it (for the dots)
+    return cents.map((c, j) => {
+      let n = 0, bi = idx[0], bd = 1e9;
+      idx.forEach(i => { if (asg[i] === j) { n++; const d = d2(i, c); if (d < bd) { bd = d; bi = i; } } });
+      return { lab: c, share: n / idx.length, x: (bi % w + .5) / w, y: (Math.floor(bi / w) + .5) / hh };
+    }).filter(c => c.share > 0);
+  }
+  // colours in order along the line, each averaged over a small disc so noise and grain don't spike it
+  function lineColours(k) {
+    const { lab, ok, w, h: hh, line: [a, b] } = mkImg, r = Math.max(1.5, Math.min(w, hh) * .03), out = [];
+    for (let j = 0; j < k; j++) {
+      const t = k > 1 ? j / (k - 1) : .5, x = (a[0] + (b[0] - a[0]) * t) * w, y = (a[1] + (b[1] - a[1]) * t) * hh;
+      let s = [0, 0, 0], n = 0;
+      for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) {
+        if (xx < 0 || yy < 0 || xx >= w || yy >= hh || (xx + .5 - x) ** 2 + (yy + .5 - y) ** 2 > r * r) continue;
+        const i = yy * w + xx; if (!ok[i]) continue; s[0] += lab[i * 3]; s[1] += lab[i * 3 + 1]; s[2] += lab[i * 3 + 2]; n++;
+      }
+      if (!n) { const i = clamp(Math.floor(y), 0, hh - 1) * w + clamp(Math.floor(x), 0, w - 1); s = [lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]]; n = 1; }
+      out.push({ lab: s.map(v => v / n), x: x / w, y: y / hh });
+    }
+    return out;
+  }
+  function imageToPalette(final) {
+    if (!mkImg) return;
+    const P = doc.palette, k = P.anchors.length, mode = prefs.mkImgMode === 'line' ? 'line' : 'dominant';
+    let cols = mode === 'line' ? lineColours(k) : dominantColours(k, prefs.mkImgVivid !== false);
+    if (!cols.length) return;
+    if (mode === 'dominant') {
+      const sort = prefs.mkImgSort || 'light';
+      if (sort === 'light') cols.sort((a, b) => a.lab[0] - b.lab[0]);
+      else if (sort === 'amount') cols.sort((a, b) => b.share - a.share);
+      else cols.sort((a, b) => Math.atan2(a.lab[2], a.lab[1]) - Math.atan2(b.lab[2], b.lab[1]));
+      while (cols.length < k) cols.push(cols[cols.length - 1]);
+    }
+    mkImg.dots = cols;
+    // OKLab → OKLCH, with hue unwrapped so the spline takes the short way between neighbours
+    let prevH = null;
+    P.anchors = cols.map(c => {
+      const C = Math.hypot(c.lab[1], c.lab[2]); let H = M.wrapHue(Math.atan2(c.lab[2], c.lab[1]) * 180 / Math.PI);
+      if (prevH != null) { H += 360 * Math.round((prevH - H) / 360); }
+      if (C > .01) prevH = H; else if (prevH != null) H = prevH;
+      return { l: clamp(c.lab[0], 0, 1), c: clamp(C, 0, .37), h: H };
+    });
+    makerEdit(); P.name = mkImg.name; P.source = 'Image';
+    if (final) { commit(); changed(true); } else changed();
+  }
+  function makerImageCards() {
+    if (!mkImg) {
+      const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => loadMakerImage(e.target.files[0]) });
+      return [h('div', { class: 'mk-card' },
+        h('div', { class: 'mk-drop', role: 'button', tabindex: 0, onclick: () => pick.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } } },
+          h('span', { class: 'mk-drop-ic', html: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>' }),
+          h('b', {}, 'Choose an image'),
+          h('span', {}, 'or drop one anywhere on this page, or paste it (⌘V)')), pick,
+        h('p', { class: 'hint' }, 'Gradient Lab finds its main colours, or samples them in order along a line you drag across it. The image stays on this computer.'))];
+    }
+    const mode = prefs.mkImgMode === 'line' ? 'line' : 'dominant';
+    const wrap = h('div', { class: 'mk-img', style: `aspect-ratio:${mkImg.ar.toFixed(4)}` }, h('img', { src: mkImg.url, alt: mkImg.name, draggable: 'false' }));
+    const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.setAttribute('class', 'mk-img-ov'); wrap.append(ov);
+    const hexOf = c => M.srgbToHex(M.labToLin(...c.lab).map(v => M.toGam(clamp(v, 0, 1))));
+    const drawOv = () => {
+      const W = wrap.clientWidth || 300, H = wrap.clientHeight || 200; ov.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      let s = '';
+      if (mode === 'line') {
+        const [a, b] = mkImg.line;
+        s += `<line x1="${a[0] * W}" y1="${a[1] * H}" x2="${b[0] * W}" y2="${b[1] * H}" class="mk-ln"/>`;
+        (mkImg.dots || []).forEach(d => { s += `<circle cx="${d.x * W}" cy="${d.y * H}" r="6" fill="${hexOf(d)}" class="mk-dot"/>`; });
+        [a, b].forEach((q, i) => { s += `<circle cx="${q[0] * W}" cy="${q[1] * H}" r="9" class="mk-end" data-end="${i}"/>`; });
+      } else (mkImg.dots || []).forEach(d => { s += `<circle cx="${d.x * W}" cy="${d.y * H}" r="7" fill="${hexOf(d)}" class="mk-dot"/>`; });
+      ov.innerHTML = s;
+    };
+    requestAnimationFrame(drawOv);
+    if (mode === 'line') {
+      ov.addEventListener('pointerdown', e => {
+        const r = wrap.getBoundingClientRect(), at = ev => [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)];
+        const t = e.target.closest('[data-end]');
+        // grab an end, or press anywhere else to start a new line there
+        let end = t ? +t.dataset.end : 1;
+        if (!t) { const q = at(e); mkImg.line = [q, q.slice()]; }
+        e.preventDefault(); try { ov.setPointerCapture(e.pointerId); } catch { }
+        const mv = ev => { mkImg.line[end] = at(ev); imageToPalette(false); drawOv(); };
+        const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); const [a, b] = mkImg.line; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .02) mkImg.line = [[.06, .5], [.94, .5]]; imageToPalette(true); };
+        ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up);
+        if (!t) mv(e);
+      });
+    }
+    const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => loadMakerImage(e.target.files[0]) });
+    const rows = [
+      h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, mkImg.name), h('span', { class: 'grow' }),
+        h('button', { class: 'btn sm ghost', onclick: () => pick.click() }, 'Change'),
+        h('button', { class: 'btn sm ghost', onclick: () => { URL.revokeObjectURL(mkImg.url); mkImg = null; renderMakerPage(); } }, 'Remove'), pick),
+      wrap,
+      pickSeg([['dominant', 'Main colours'], ['line', 'Along a line']], mode, v => { prefs.mkImgMode = v; savePrefs(); imageToPalette(true); })
+    ];
+    if (mode === 'dominant') {
+      const vivid = h('input', { type: 'checkbox' }); vivid.checked = prefs.mkImgVivid !== false;
+      vivid.onchange = () => { prefs.mkImgVivid = vivid.checked; savePrefs(); imageToPalette(true); };
+      rows.push(
+        h('div', { class: 'field-row' }, h('label', {}, 'Order'), pickSeg([['light', 'Dark → light'], ['hue', 'Hue'], ['amount', 'Most used']], prefs.mkImgSort || 'light', v => { prefs.mkImgSort = v; savePrefs(); imageToPalette(true); })),
+        h('label', { class: 'check' }, h('span', { class: 'switch' }, vivid, h('span')), 'Favour vivid colours'),
+        h('p', { class: 'hint' }, 'The − and + above set how many colours it finds.'));
+    } else rows.push(h('p', { class: 'hint' }, 'Drag the two round handles, or press and drag anywhere on the picture to draw a new line. The colours follow it in order.'));
+    return [h('div', { class: 'mk-card' }, ...rows)];
+  }
   function renderMakerPage() {
     if (!makerOpen) return;
     const page = $('#makerPage'), P = doc.palette;
@@ -1935,7 +2136,7 @@ const GLAPP = (() => {
         h('span', { class: 'mk-cellnum' }, String(i + 1)), h('span', { class: 'mk-cellhex' }, hx))))),
       h('div', { class: 'mk-meta' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'muted' }, `${P.source} · ${n} keyframes · ${lin ? 'linear' : 'smooth'}`)));
     // controls
-    const setCount = k => { P.anchors = GL_PAL.resample(P.anchors, k, lin); ui.kf = Math.min(ui.kf, k - 1); makerEdit(); commit(); changed(true); };
+    const setCount = k => { P.anchors = GL_PAL.resample(P.anchors, k, lin); ui.kf = Math.min(ui.kf, k - 1); if (tab === 'image' && mkImg) { imageToPalette(true); return; } makerEdit(); commit(); changed(true); };
     const A = () => P.anchors, last = () => P.anchors[P.anchors.length - 1];
     const sw = h('div', { class: 'mk-swatches' }, ...P.anchors.map((a, i) => h('button', { class: 'mk-sw' + (i === ui.kf ? ' sel' : ''), style: `background:${M.lchToHex(a.l, a.c, M.wrapHue(a.h))}`, 'aria-label': `Keyframe ${i + 1}`, title: `Keyframe ${i + 1}`, onclick: () => { ui.kf = i; renderMakerPage(); } })));
     const count = h('div', { class: 'mk-count' },
@@ -1958,8 +2159,8 @@ const GLAPP = (() => {
         if (swBtns[i]) swBtns[i].style.background = hx;
       });
     });
-    const tab = ['graph', 'wheel', 'picker'].includes(ui.mkTab) ? ui.mkTab : 'wheel';
-    const tabSeg = pickSeg([['wheel', 'Wheel'], ['graph', 'Graph'], ['picker', 'Picker']], tab, v => { ui.mkTab = v; prefs.mkTab = v; savePrefs(); renderMakerPage(); });
+    const tab = ['graph', 'wheel', 'picker', 'image'].includes(ui.mkTab) ? ui.mkTab : 'wheel';
+    const tabSeg = pickSeg([['wheel', 'Wheel'], ['graph', 'Graph'], ['picker', 'Picker'], ['image', 'Image']], tab, v => { ui.mkTab = v; prefs.mkTab = v; savePrefs(); renderMakerPage(); });
     let tabCards;
     if (tab === 'graph') {
       tabCards = [
@@ -1982,6 +2183,8 @@ const GLAPP = (() => {
           curve('h', 0, 360, v => Math.round(M.wrapHue(v)) + '°', CW, CH))];
     } else if (tab === 'wheel') {
       tabCards = makerWheelCards();
+    } else if (tab === 'image') {
+      tabCards = makerImageCards();
     } else {
       const k = ui.kf;
       tabCards = [h('div', { class: 'mk-card' },
@@ -2044,6 +2247,22 @@ const GLAPP = (() => {
           h('button', { class: 'btn sm', onclick: () => { L.seed = Math.floor(Math.random() * 999); changed(); commit(); } }, 'New flow'),
           TIP('Liquid folds the whole image into flowing, marbled ribbons. Direction and Stretch line the folds up; Shine adds a glossy highlight along the ridges. In Motion it flows in whole cycles, so the loop stays seamless.')];
       }),
+      fxSec('Shimmer', doc.shimmer, () => {
+        const S = doc.shimmer;
+        return [
+          slider({ label: 'Strength', min: 0, max: 1.5, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => S.amount, set: v => S.amount = v }),
+          slider({ label: 'Angle', min: -90, max: 90, step: 1, fmt: v => Math.round(v) + '°', get: () => S.angle, set: v => S.angle = v }),
+          slider({ label: 'Width', min: .01, max: .8, step: .005, fmt: v => Math.round(v * 100) + '%', get: () => S.width, set: v => S.width = v }),
+          slider({ label: 'Softness', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => S.soft, set: v => S.soft = v }),
+          slider({ label: 'Spacing', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2) + '×', get: () => S.spacing, set: v => S.spacing = v }),
+          slider({ label: 'Sparkle', min: 0, max: 1, step: .01, fmt: v => v ? Math.round(v * 100) + '%' : 'Off', get: () => S.sparkle, set: v => S.sparkle = v }),
+          slider({ label: 'Light areas only', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => S.mask, set: v => S.mask = v }),
+          ui.mode === 'motion'
+            ? select({ label: 'Sweeps in Motion', options: [1, 2, 3, 4, 6, 8].map(n => [n, n === 1 ? '1 sweep per clip' : n + ' sweeps per clip']), get: () => S.speed, set: v => S.speed = +v, struct: false })
+            : slider({ label: 'Position', min: 0, max: 1, step: .005, fmt: v => Math.round(v * 100) + '%', get: () => S.pos, set: v => S.pos = v }),
+          colorCtl({ label: 'Tint', get: () => M.hexToLch(S.tint), set: c => S.tint = M.lchToHex(c.L, c.C, c.H) }),
+          TIP('Shimmer sweeps a soft band of light across the image, like a glint on foil. Sparkle adds twinkling specks inside the band, and Light areas only keeps it off the dark parts. In Motion it sweeps a whole number of times per clip, so the loop stays seamless. Glow picks it up too.')];
+      }),
       fxSec('Bars', doc.bars, () => {
         const B = doc.bars;
         return [
@@ -2092,7 +2311,7 @@ const GLAPP = (() => {
       csec('Keyframes', 'mo:keys',
         h('button', { class: 'btn' + (ui.kfOpen ? ' primary' : ''), onclick: () => { openKeys(); buildInspector(); } }, ui.kfOpen ? 'Hide keyframe timeline' : 'Open keyframe timeline'),
         p ? h('div', { class: 'kf-pt-row' },
-          h('button', { class: 'btn sm', onclick: () => { if (!ui.kfOpen) openKeys(true); addKeyNow(p); buildInspector(); } }, '◆ Key point ' + (doc.points.indexOf(p) + 1) + ' here'),
+          h('button', { class: 'btn sm', title: 'Keyframe the selected point at the playhead (K)', onclick: () => keyAndStep() }, '◆ Key point ' + (doc.points.indexOf(p) + 1) + ' here  (K)'),
           p.keys.length ? h('button', { class: 'btn sm ghost', onclick: () => { p.keys = []; if (ui.kfSel && ui.kfSel.id === p.id) ui.kfSel = null; changed(true); renderKeyDock(); commit(); toast('Keyframes cleared for this point.'); } }, `Clear ${p.keys.length}`) : null) : null,
         TIP('Set keyframes to move points by hand: position, size, rotation and opacity. Each keyframe has its own easing (smooth, spring, bounce and more) and padding. Movement below still plays on top; set it to zero for pure keyframed motion.')),
       csec('Movement', 'mo:move',
@@ -2133,7 +2352,7 @@ const GLAPP = (() => {
         toggle({ label: 'Preview the SVG on the canvas', get: () => ui.vecPreview, set: v => { ui.vecPreview = v; savePrefs(); svgPreviewSoon(true); }, struct: false }),
         h('button', { class: 'btn primary', onclick: () => GL_EXPORT.open() }, 'Export SVG…')),
       csec('What carries over', 'vec:carry',
-        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, liquid, bars, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
+        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, liquid, shimmer, bars, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
         TIP('In Illustrator use File › Open on the .svg, then File › Save As to keep it as an .ai file.'))
     ];
   }
@@ -2247,7 +2466,7 @@ const GLAPP = (() => {
     if (m === 'motion' && ui.kfOpen) renderKeyDock();
     document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     placeThumb($('#modeSeg'));
-    buildTabs(); buildInspector(); updateTimeline(); svgPreviewSoon(true);
+    buildTabs(); buildInspector(); updateTimeline(); svgPreviewSoon(true); renderToolbar();
     requestAnimationFrame(layoutBoard);
   }
   document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -2512,6 +2731,30 @@ const GLAPP = (() => {
     const k = setKey(p, ui.time); ui.kfSel = { id: p.id, key: k };
     renderKeyDock(); buildInspectorIfStructural(); commit();
     if (p.keys.length === 1) toast(`Keyframe set for point ${doc.points.indexOf(p) + 1}. Move the playhead, then move the point to set the next one.`);
+  }
+  /* One-press keyframing: K (or the ◆ button) keys the selected point at the playhead, then moves the
+     playhead ahead by the Key step, so the flow is: K, move the point, K, move the point, K… */
+  const KEY_STEPS = [[0, 'Stay'], [.5, '½ s'], [1, '1 s'], [2, '2 s'], [5, '5 s']];
+  const keyStep = () => (KEY_STEPS.some(s => s[0] === prefs.keyStep) ? prefs.keyStep : 1);
+  function keyAndStep() {
+    const p = selPt();
+    if (!p) { toast('Select a point first, then press K to keyframe it.'); return; }
+    if (ui.mode !== 'motion') { setMode('motion'); toast('Keyframes live in Motion, so the app switched to Motion.'); }
+    setPlaying(false);
+    const first = !p.keys.length;
+    const k = setKey(p, ui.time); ui.kfSel = { id: p.id, key: k };
+    if (!ui.kfOpen) openKeys(true);
+    const step = keyStep(), L = doc.motion.loop, at = k.t;
+    if (step > 0) setTime(Math.min(frameSnap(at + step), L - 1 / doc.motion.fps));
+    renderKeyDock(); buildInspector(); renderLayers(); drawOverlay(); commit();
+    toast(`Key ${p.keys.indexOf(k) + 1} for point ${doc.points.indexOf(p) + 1} at ${mmss(at)}.` + (step > 0 ? ` Playhead moved to ${mmss(ui.time)}: move the point, then press K again.` : first ? ' Move the playhead, move the point, then press K again.' : ''));
+  }
+  function jumpKey(p, dir) {
+    if (!p || !p.keys.length) return;
+    const half = .5 / doc.motion.fps;
+    const k = dir > 0 ? p.keys.find(q => q.t > ui.time + half) : p.keys.slice().reverse().find(q => q.t < ui.time - half);
+    if (!k) { toast(dir > 0 ? 'No later keyframe.' : 'No earlier keyframe.'); return; }
+    ui.kfSel = { id: p.id, key: k }; setTime(k.t); renderKeyDock();
   }
   function deleteKey(p, k) {
     p.keys = p.keys.filter(q => q !== k);
@@ -3333,6 +3576,7 @@ const GLAPP = (() => {
     else if (k === 't' || k === 'T') setTool('transform');
     else if (k === 'w' || k === 'W') setTool('pins');
     else if (k === 'z' || k === 'Z') setTool('zoom');
+    else if (k === 'k' || k === 'K') keyAndStep();
   });
 
   /* ── Tooltip layer for "?" help icons ── */

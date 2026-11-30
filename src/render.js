@@ -1,5 +1,5 @@
 /* ── Gradient Lab · WebGL2 renderer ───────────────────────────────────────
-   gradient → (warp) → (liquid) → (blur) → (bars) → (glow) → composite (colour, contrast, bands,
+   gradient → (warp) → (liquid) → (blur) → (bars) → (shimmer) → (glow) → composite (colour, contrast, bands,
    vignette, floor, grain, dither). Renders on demand; never loops by itself. */
 const GL_RENDER = (() => {
   const VS = `#version 300 es
@@ -275,6 +275,37 @@ const GL_RENDER = (() => {
     o = vec4(max(col.rgb, 0.0), col.a);
   }`;
 
+  // ── Shimmer: a soft band of light sweeping across, with optional twinkling sparkle ──
+  const FS_SHIMMER = COMMON + `
+  uniform sampler2D uSrc; uniform vec2 uRes; uniform float uAspect;
+  uniform vec4 uS1;   // strength, angle (rad), width, softness
+  uniform vec4 uS2;   // phase (in periods), spacing, sparkle, light mask
+  uniform vec3 uSTint;
+  void main(){
+    vec2 tc = gl_FragCoord.xy/uRes; vec2 uv = vec2(tc.x, 1.0 - tc.y);
+    vec4 c = texture(uSrc, tc);
+    vec2 p = (uv - 0.5)*vec2(uAspect, 1.0);
+    float span = length(vec2(uAspect, 1.0));
+    float v = (cos(uS1.y)*p.x + sin(uS1.y)*p.y)/span;            // across the band, about -0.5..0.5
+    float per = uS2.y;
+    float f = fract(v/per - uS2.x + 0.5) - 0.5;                   // distance from the nearest band centre, in periods
+    float d = abs(f)*per, hw = max(uS1.z*0.5, 0.001);
+    float band = smoothstep(hw, hw*(1.0 - max(uS1.w, 0.02)), d);
+    band *= band*(3.0 - 2.0*band);
+    float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float m = mix(1.0, smoothstep(0.08, 0.75, lum), uS2.w);
+    // sparkle: specks that twinkle a few times per sweep; they repeat every period, so loops stay seamless
+    float spark = 0.0;
+    if (uS2.z > 0.0){
+      vec2 cell = floor(gl_FragCoord.xy/max(uRes.y/540.0, 1.0)/2.0);
+      float tw = floor(fract(uS2.x)*36.0);
+      float n = h21(cell + tw*17.13);
+      spark = smoothstep(1.0 - 0.05*uS2.z, 1.0, n)*smoothstep(0.0, 0.6, band)*(1.5 + 2.0*uS2.z);
+    }
+    c.rgb += uSTint*uS1.x*m*(band*0.85 + spark);
+    o = vec4(max(c.rgb, 0.0), c.a);
+  }`;
+
   // ── Warp ──
   const FS_WARP = COMMON + `
   uniform sampler2D uSrc; uniform sampler2D uGrid; uniform vec2 uRes; uniform float uAspect;
@@ -414,7 +445,7 @@ const GL_RENDER = (() => {
       for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); const nm = info.name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, info.name); }
       return { p, u };
     }
-    const P = { grad: program(FS_GRAD), warp: program(FS_WARP), liquid: program(FS_LIQUID), bars: program(FS_BARS), blur: program(FS_BLUR), thresh: program(FS_THRESH), comp: program(FS_COMP) };
+    const P = { grad: program(FS_GRAD), warp: program(FS_WARP), liquid: program(FS_LIQUID), bars: program(FS_BARS), shimmer: program(FS_SHIMMER), blur: program(FS_BLUR), thresh: program(FS_THRESH), comp: program(FS_COMP) };
     const vao = gl.createVertexArray();
 
     function dataTex(w, h) {
@@ -544,6 +575,15 @@ const GL_RENDER = (() => {
         gl.uniform1i(u.uSrc, 0); gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect);
         gl.uniform4f(u.uB1, B.count, B.angle * Math.PI / 180, B.gap, B.soft);
         gl.uniform4f(u.uB2, B.depth, B.offsetNow != null ? B.offsetNow : B.offset, { off: 0, alt: 1, inside: 2, all: 3 }[B.mirror] || 0, B.gapDark);
+        bindTex(0, baseTex); draw(T.fb, w, h); baseTex = T.tex;
+      }
+      if (f.shimmer && f.shimmer.on && f.shimmer.amount > 0) {
+        const T = target('shimmer', w, h), S = f.shimmer;
+        gl.useProgram(P.shimmer.p); u = P.shimmer.u;
+        gl.uniform1i(u.uSrc, 0); gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uAspect, f.aspect);
+        gl.uniform4f(u.uS1, S.amount, S.angle * Math.PI / 180, S.width, S.soft);
+        gl.uniform4f(u.uS2, S.phase || 0, S.spacing, S.sparkle, S.mask);
+        gl.uniform3fv(u.uSTint, S.tintRgb || [1, 1, 1]);
         bindTex(0, baseTex); draw(T.fb, w, h); baseTex = T.tex;
       }
       let glowTex = null;

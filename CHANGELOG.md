@@ -8,6 +8,24 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.15.0 · 2026-11-30
+
+- **Palette from an image:** the Palette Maker has a new **Image** tab.
+  - Choose a picture, drop one anywhere on the Palette Maker, or paste one (⌘V).
+  - **Main colours** finds the picture's dominant colours. You can order them dark to light, by hue or by how much of the picture they cover, and **Favour vivid colours** keeps bright accents from being drowned out by large dull areas.
+  - **Along a line** samples colours in order between two handles you drag on the picture, so you get a gradient that follows the image. Press and drag anywhere on the picture to draw a new line.
+  - Dots on the picture show where each colour came from. The − and + buttons set how many colours you get.
+  - The picture stays on your computer and isn't saved; the palette is.
+- **Faster keyframing in Motion:** select a point and press **K** (or the ◆ button on the canvas toolbar, or **Add keyframe** in Point settings). It keys the point where it is, then moves the playhead ahead, so you can go K, move the point, K, move the point…
+  - **Then jump ahead** sets how far the playhead moves after each key: stay, ½ s, 1 s, 2 s or 5 s.
+  - ‹ and › jump to the point's previous and next keyframe.
+  - Pressing K outside Motion switches to Motion, and the keyframe timeline opens with the first key.
+- **Shimmer effect** in Effects: a soft band of light sweeps across the image, like a glint on foil.
+  - You can set its strength, angle, width, softness, spacing between sweeps and tint.
+  - **Sparkle** adds twinkling specks inside the band. **Light areas only** keeps it off the dark parts.
+  - In Motion it sweeps a whole number of times per clip, so loops stay seamless. In Still, Position places the band.
+  - Glow picks up the shimmer, and it reaches the Output window and NDI like everything else.
+
 ## 1.14.0 · 2026-11-30
 
 - **Output window:** the new **Output** button (top right) opens a clean live copy of the canvas, with no handles or panels.
