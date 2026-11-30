@@ -8,6 +8,15 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.12.0 · 2026-11-30
+
+Built for bigger screens.
+
+- **Resizable panels:** drag the inner edge of the layers panel or the settings panel to make it wider or narrower. Double-click the edge to reset it. Your sizes are remembered.
+- **Layers on the right:** Settings › Layers panel › Right swaps the two side panels, with a smooth animation. Reset panel sizes is there too.
+- **Point settings bar:** the bar between the layer list and the point controls now reads Point settings. Drag it down to show more layers, never fewer than eight. Double-click it to reset, or use the arrow keys when it has focus.
+- **Handles fade when you leave the canvas:** two seconds after the mouse leaves, the point handles fade out slowly, and they come back as soon as you return. Turn it off in Settings › Canvas.
+
 ## 1.11.0 · 2026-11-30
 
 - **Canvas toolbar** floating at the top of the canvas. Each tool has a one-key shortcut:

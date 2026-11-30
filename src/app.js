@@ -2119,6 +2119,75 @@ const GLAPP = (() => {
     requestAnimationFrame(layoutBoard);
   }
   document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  /* ── Layout for big screens: panel widths, which side the layers sit on, layer list height ── */
+  const PANEL_W = { left: [236, 200, 520], right: [304, 260, 600] };   // default, min, max
+  function applyLayout() {
+    const app = $('#app');
+    app.style.setProperty('--lw', clamp(prefs.lw || PANEL_W.left[0], PANEL_W.left[1], PANEL_W.left[2]) + 'px');
+    app.style.setProperty('--rw', clamp(prefs.rw || PANEL_W.right[0], PANEL_W.right[1], PANEL_W.right[2]) + 'px');
+    app.dataset.side = prefs.side === 'right' ? 'right' : 'left';
+    $('#layerList').style.setProperty('--layer-h', layerH(prefs.layerH) + 'px');
+  }
+  const LAYER_ROW = 38, LAYER_MIN = 8 * 36 + 7 * 2;               // never fewer than eight rows
+  function layerH(v) {
+    const panel = $('#left'), max = Math.max(LAYER_MIN, (panel ? panel.clientHeight : 900) - 170);
+    return clamp(Math.round(v || LAYER_MIN), LAYER_MIN, Math.min(max, 40 * LAYER_ROW));
+  }
+  // layers on the left or the right; the swap animates where the browser supports view transitions
+  function setSide(side) {
+    if ((prefs.side === 'right' ? 'right' : 'left') === side) return;
+    const go = () => { prefs.side = side; savePrefs(); applyLayout(); layoutBoard(); };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go).finished.then(() => requestAnimationFrame(layoutBoard));
+    else go();
+  }
+  document.querySelectorAll('.panel-resizer').forEach(hd => {
+    const which = hd.dataset.panel;
+    hd.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { hd.setPointerCapture(e.pointerId); } catch { }
+      const panel = $('#' + which), r = panel.getBoundingClientRect(), onLeftEdge = getComputedStyle(hd).left === '0px';
+      const x0 = e.clientX, w0 = r.width;
+      hd.classList.add('dragging'); document.body.classList.add('resizing');
+      let raf = 0, w = w0;
+      const mv = ev => {
+        // a handle on the panel's left edge grows the panel when dragged left
+        const dx = ev.clientX - x0; w = clamp(onLeftEdge ? w0 - dx : w0 + dx, PANEL_W[which][1], PANEL_W[which][2]);
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; $('#app').style.setProperty(which === 'left' ? '--lw' : '--rw', w + 'px'); });
+      };
+      const up = () => {
+        hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+        hd.classList.remove('dragging'); document.body.classList.remove('resizing');
+        prefs[which === 'left' ? 'lw' : 'rw'] = Math.round(w); savePrefs(); placeThumb($('#tabs'));
+      };
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+    });
+    hd.addEventListener('dblclick', () => { prefs[which === 'left' ? 'lw' : 'rw'] = PANEL_W[which][0]; savePrefs(); applyLayout(); requestAnimationFrame(() => placeThumb($('#tabs'))); });
+  });
+  // the Point settings bar: drag it down to show more layers
+  (() => {
+    const bar = $('#layerSplit');
+    bar.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { bar.setPointerCapture(e.pointerId); } catch { }
+      const y0 = e.clientY, h0 = $('#layerList').offsetHeight; let hgt = h0, raf = 0;
+      bar.classList.add('dragging'); document.body.classList.add('resizing-v');
+      const mv = ev => { hgt = layerH(h0 + ev.clientY - y0); if (!raf) raf = requestAnimationFrame(() => { raf = 0; $('#layerList').style.setProperty('--layer-h', hgt + 'px'); }); };
+      const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); bar.classList.remove('dragging'); document.body.classList.remove('resizing-v'); prefs.layerH = hgt; savePrefs(); };
+      bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+    });
+    bar.addEventListener('dblclick', () => { prefs.layerH = LAYER_MIN; savePrefs(); applyLayout(); });
+    bar.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault();
+      prefs.layerH = layerH($('#layerList').offsetHeight + (e.key === 'ArrowDown' ? LAYER_ROW : -LAYER_ROW)); savePrefs(); applyLayout();
+    });
+  })();
+  // point handles fade out a couple of seconds after the mouse leaves the canvas (Settings › Canvas)
+  let idleT = null;
+  stage.addEventListener('pointerenter', () => { clearTimeout(idleT); overlay.classList.remove('idle'); });
+  stage.addEventListener('pointerleave', e => {
+    clearTimeout(idleT);
+    if (prefs.fadeHandles === false || e.pointerType === 'touch' || drag) return;
+    idleT = setTimeout(() => overlay.classList.add('idle'), 2000);
+  });
+
   function setWorkspace(ws) {
     if (ws === 'focus') { setFocus(true); return; }
     prefs.ws = ws; $('#app').dataset.ws = ws; savePrefs(); requestAnimationFrame(layoutBoard);
@@ -2245,7 +2314,7 @@ const GLAPP = (() => {
     const keepScroll = dock.querySelector('.kf-rows') ? dock.querySelector('.kf-rows').scrollTop : 0;
     dock.innerHTML = '';
     // tick spacing: at least ~38px between labels at the current track width
-    const narrow = innerWidth <= 900, trackPx = Math.max(120, narrow ? innerWidth - 130 : innerWidth - (prefs.ws === 'immersive' ? 0 : 236) - 304 - 168 - 248 - 70);
+    const narrow = innerWidth <= 900, trackPx = Math.max(120, narrow ? innerWidth - 130 : innerWidth - (prefs.ws === 'immersive' ? 0 : (prefs.lw || 236)) - (prefs.rw || 304) - 168 - 248 - 70);
     const step = [1, 2, 5, 10, 15, 30, 60, 120].find(st => L / st <= trackPx / 38) || 120;
     const ruler = h('div', { class: 'kf-ruler' });
     for (let t = 0; t <= L + 1e-6; t += step) ruler.append(h('span', { class: 'kf-tick', style: `left:${t / L * 100}%` }, t < 60 ? `${t}s` : mmss(t)));
@@ -2455,17 +2524,25 @@ const GLAPP = (() => {
     const custom = h('input', { type: 'color', value: prefs.accentHex || '#93a4ec', 'aria-label': 'Custom accent' });
     custom.oninput = () => { prefs.accentHex = custom.value; savePrefs(); applyTheme(); };
     sw.append(h('span', { class: 'swatch', style: `width:26px;height:26px;border-radius:50%;background:${prefs.accentHex || 'conic-gradient(in oklch longer hue, red, red)'}` }, custom));
+    const sideSeg = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
+    [['left', 'Left'], ['right', 'Right']].forEach(([k, l]) => sideSeg.append(h('button', { 'aria-pressed': String((prefs.side === 'right' ? 'right' : 'left') === k), onclick: () => { setSide(k); sideSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === l))); placeThumb(sideSeg); } }, l)));
+    const fadeIn = h('input', { type: 'checkbox' }); fadeIn.checked = prefs.fadeHandles !== false;
+    fadeIn.addEventListener('change', () => { prefs.fadeHandles = fadeIn.checked; savePrefs(); if (!fadeIn.checked) { clearTimeout(idleT); overlay.classList.remove('idle'); } });
+    const fadeTg = h('label', { class: 'check' }, h('span', { class: 'switch' }, fadeIn, h('span')), 'Fade point handles when the mouse leaves the canvas');
     const wsSeg = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
     [['studio', 'Studio'], ['immersive', 'Immersive'], ['focus', 'Focus']].forEach(([k, l]) => wsSeg.append(h('button', { 'aria-pressed': String((ui.focus ? 'focus' : prefs.ws) === k), onclick: () => { closePop(); setWorkspace(k); } }, l)));
     openPop(anchor, [
       sec('Theme', themeSeg),
       sec('Accent', sw),
       sec('Workspace', wsSeg, TIP('Tab hides everything but the canvas. Press Tab or Esc to bring it back.')),
+      sec('Layers panel', sideSeg, TIP('Put the layers on the right and the settings on the left. Drag the inner edge of either panel to resize it, and drag the Point settings bar to show more layers. Double-click any of them to reset.'),
+        h('button', { class: 'btn sm', onclick: () => { delete prefs.lw; delete prefs.rw; delete prefs.layerH; savePrefs(); applyLayout(); requestAnimationFrame(() => { layoutBoard(); placeThumb($('#tabs')); }); toast('Panel sizes reset.'); } }, 'Reset panel sizes')),
+      sec('Canvas', fadeTg),
       h('div', { class: 'psec about' },
         h('div', { class: 'about-row' }, h('b', {}, 'Gradient Lab'), h('span', { class: 'ver mono' }, 'v' + GL_VERSION)),
         h('div', { class: 'hint' }, `Built ${GL_BUILT}.`, ' ', h('a', { href: 'https://github.com/mbeckerone-create/gradientlab/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener' }, 'What’s new')))
     ]);
-    requestAnimationFrame(() => { placeThumb(themeSeg); placeThumb(wsSeg); });
+    requestAnimationFrame(() => { placeThumb(themeSeg); placeThumb(wsSeg); placeThumb(sideSeg); });
   }
   const modals = [];
   function openModal({ title, body, foot, narrow, onClose, tip }) {
@@ -2989,6 +3066,7 @@ const GLAPP = (() => {
   }
   applyTheme();
   $('#app').dataset.ws = prefs.ws === 'immersive' ? 'immersive' : 'studio';
+  applyLayout();
   setMode(ui.mode, true);
   stage.dataset.tool = ui.tool; renderToolbar();
   refreshAll();

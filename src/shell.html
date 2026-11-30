@@ -38,6 +38,7 @@
   </header>
 
   <aside class="panel left" id="left">
+    <div class="panel-resizer" data-panel="left" role="separator" aria-orientation="vertical" aria-label="Resize the layers panel" title="Drag to resize · double-click to reset"></div>
     <div class="scroll">
       <div class="psec">
         <div class="sec-title">Layers <span id="harmBadge" class="badge" hidden>Harmony</span><span class="grow"></span>
@@ -46,6 +47,7 @@
         <ol id="layerList" class="layers"></ol>
         <ol id="canvasRow" class="layers canvas-row" aria-label="Canvas"></ol>
       </div>
+      <div class="layer-split" id="layerSplit" role="separator" aria-orientation="horizontal" aria-label="Drag to show more or fewer layers" tabindex="0" title="Drag to show more layers · double-click to reset"><span class="ls-grip"></span><span class="ls-title">Point settings</span></div>
       <div id="leftDyn"></div>
     </div>
   </aside>
@@ -60,6 +62,7 @@
   </main>
 
   <aside class="panel right" id="right">
+    <div class="panel-resizer" data-panel="right" role="separator" aria-orientation="vertical" aria-label="Resize the settings panel" title="Drag to resize · double-click to reset"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="scroll insp" id="insp"></div>
   </aside>

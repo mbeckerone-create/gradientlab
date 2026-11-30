@@ -66,11 +66,15 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .app {
   height: 100vh; height: 100dvh;
   display: grid; gap: 8px; padding: 8px;
-  grid-template-columns: 236px minmax(0, 1fr) 304px;
+  --lw: 236px; --rw: 304px;
+  grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw);
   grid-template-rows: 48px minmax(0, 1fr) auto;
   grid-template-areas: "top top top" "left stage right" "left time right";
 }
-.app[data-ws="immersive"] { grid-template-columns: 0 minmax(0, 1fr) 304px; }
+.app[data-ws="immersive"] { grid-template-columns: 0 minmax(0, 1fr) var(--rw); }
+/* layers on the right: the two side panels trade places */
+.app[data-side="right"] { grid-template-columns: var(--rw) minmax(0, 1fr) var(--lw); grid-template-areas: "top top top" "right stage left" "right time left"; }
+.app[data-side="right"][data-ws="immersive"] { grid-template-columns: var(--rw) minmax(0, 1fr) 0; }
 .app[data-ws="immersive"] .left { display: none; }
 .app.focus { grid-template-columns: 0 minmax(0, 1fr) 0; grid-template-rows: 0 minmax(0, 1fr) 0; gap: 0; padding: 0; }
 .app.focus .topbar, .app.focus .left, .app.focus .right, .app.focus .timeline, .app.focus .zoom-pill { display: none !important; }
@@ -783,13 +787,38 @@ body.maker-on .app { visibility: hidden; }
 .ov-ghandle[data-g="tr"], .ov-ghandle[data-g="bl"] { cursor: nesw-resize; }
 .stage[data-tool="transform"] #overlay { cursor: move; }
 @media (max-width: 900px) { .toolbar { top: 8px; } .tool { width: 30px; height: 30px; } }
+
+/* v1.12 · resizable panels, layer splitter, fading handles */
+.panel { position: relative; }
+.panel-resizer { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 5; cursor: col-resize; touch-action: none; }
+.panel-resizer::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: 3px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity var(--t) var(--ease); }
+.panel-resizer:hover::after, .panel-resizer.dragging::after { opacity: .8; }
+.app:not([data-side="right"]) .left .panel-resizer, .app[data-side="right"] .right .panel-resizer { right: 0; }
+.app:not([data-side="right"]) .right .panel-resizer, .app[data-side="right"] .left .panel-resizer { left: 0; }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+body.resizing-v, body.resizing-v * { cursor: row-resize !important; user-select: none !important; }
+#layerList { height: var(--layer-h, calc(8 * 36px + 7 * 2px)); transition: height 120ms var(--ease); }
+body.resizing-v #layerList { transition: none; }
+.layer-split { position: relative; display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px; border-top: var(--b) solid var(--line2); cursor: row-resize; user-select: none; touch-action: none; background: var(--s1); }
+.layer-split:hover, .layer-split.dragging, .layer-split:focus-visible { background: var(--hover); outline: none; }
+.ls-grip { position: absolute; top: 3px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 4px; background: var(--line2); transition: background var(--t) var(--ease), width var(--t) var(--ease); }
+.layer-split:hover .ls-grip, .layer-split.dragging .ls-grip { background: var(--accent); width: 46px; margin-left: -23px; }
+.ls-title { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--fg3); }
+#leftDyn { border-top: 0; box-shadow: none; }
+#overlay { transition: opacity .25s var(--ease); }
+#overlay.idle { opacity: 0; transition: opacity 1.6s ease; pointer-events: none; }
+.app.swapping .panel, .app.swapping .stage { transition: none; }
+@media (max-width: 860px) {
+  .panel-resizer, .layer-split .ls-grip { display: none; }
+  .app[data-side="right"], .app[data-side="right"][data-ws="immersive"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "time"; }
+}
 </style>
 </head>
 <body>
 <div id="app" class="app" data-mode="still" data-ws="studio">
   <header class="topbar">
     <button id="btnSide" class="btn ghost icon-btn" title="Show or hide layers" aria-label="Show or hide layers"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.11.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
+    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.12.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
     <input id="docName" class="doc-name" value="Untitled" aria-label="Document name" spellcheck="false">
     <button id="btnSave" class="btn ghost" title="Save project (name it first)" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg><span class="lbl">Save</span></button>
     <button id="btnCanvas" class="chip-btn proj-btn" title="Canvas size, seed, shuffle and palette" aria-haspopup="dialog"><span>Project Settings</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -811,6 +840,7 @@ body.maker-on .app { visibility: hidden; }
   </header>
 
   <aside class="panel left" id="left">
+    <div class="panel-resizer" data-panel="left" role="separator" aria-orientation="vertical" aria-label="Resize the layers panel" title="Drag to resize · double-click to reset"></div>
     <div class="scroll">
       <div class="psec">
         <div class="sec-title">Layers <span id="harmBadge" class="badge" hidden>Harmony</span><span class="grow"></span>
@@ -819,6 +849,7 @@ body.maker-on .app { visibility: hidden; }
         <ol id="layerList" class="layers"></ol>
         <ol id="canvasRow" class="layers canvas-row" aria-label="Canvas"></ol>
       </div>
+      <div class="layer-split" id="layerSplit" role="separator" aria-orientation="horizontal" aria-label="Drag to show more or fewer layers" tabindex="0" title="Drag to show more layers · double-click to reset"><span class="ls-grip"></span><span class="ls-title">Point settings</span></div>
       <div id="leftDyn"></div>
     </div>
   </aside>
@@ -833,6 +864,7 @@ body.maker-on .app { visibility: hidden; }
   </main>
 
   <aside class="panel right" id="right">
+    <div class="panel-resizer" data-panel="right" role="separator" aria-orientation="vertical" aria-label="Resize the settings panel" title="Drag to resize · double-click to reset"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="scroll insp" id="insp"></div>
   </aside>
@@ -857,7 +889,7 @@ body.maker-on .app { visibility: hidden; }
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
-const GL_VERSION = '1.11.0', GL_BUILT = '2026-11-30';
+const GL_VERSION = '1.12.0', GL_BUILT = '2026-11-30';
 </script>
 <script>
 /* ── Gradient Lab · colour + math helpers ─────────────────────────────── */
@@ -3722,6 +3754,75 @@ const GLAPP = (() => {
     requestAnimationFrame(layoutBoard);
   }
   document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  /* ── Layout for big screens: panel widths, which side the layers sit on, layer list height ── */
+  const PANEL_W = { left: [236, 200, 520], right: [304, 260, 600] };   // default, min, max
+  function applyLayout() {
+    const app = $('#app');
+    app.style.setProperty('--lw', clamp(prefs.lw || PANEL_W.left[0], PANEL_W.left[1], PANEL_W.left[2]) + 'px');
+    app.style.setProperty('--rw', clamp(prefs.rw || PANEL_W.right[0], PANEL_W.right[1], PANEL_W.right[2]) + 'px');
+    app.dataset.side = prefs.side === 'right' ? 'right' : 'left';
+    $('#layerList').style.setProperty('--layer-h', layerH(prefs.layerH) + 'px');
+  }
+  const LAYER_ROW = 38, LAYER_MIN = 8 * 36 + 7 * 2;               // never fewer than eight rows
+  function layerH(v) {
+    const panel = $('#left'), max = Math.max(LAYER_MIN, (panel ? panel.clientHeight : 900) - 170);
+    return clamp(Math.round(v || LAYER_MIN), LAYER_MIN, Math.min(max, 40 * LAYER_ROW));
+  }
+  // layers on the left or the right; the swap animates where the browser supports view transitions
+  function setSide(side) {
+    if ((prefs.side === 'right' ? 'right' : 'left') === side) return;
+    const go = () => { prefs.side = side; savePrefs(); applyLayout(); layoutBoard(); };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go).finished.then(() => requestAnimationFrame(layoutBoard));
+    else go();
+  }
+  document.querySelectorAll('.panel-resizer').forEach(hd => {
+    const which = hd.dataset.panel;
+    hd.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { hd.setPointerCapture(e.pointerId); } catch { }
+      const panel = $('#' + which), r = panel.getBoundingClientRect(), onLeftEdge = getComputedStyle(hd).left === '0px';
+      const x0 = e.clientX, w0 = r.width;
+      hd.classList.add('dragging'); document.body.classList.add('resizing');
+      let raf = 0, w = w0;
+      const mv = ev => {
+        // a handle on the panel's left edge grows the panel when dragged left
+        const dx = ev.clientX - x0; w = clamp(onLeftEdge ? w0 - dx : w0 + dx, PANEL_W[which][1], PANEL_W[which][2]);
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; $('#app').style.setProperty(which === 'left' ? '--lw' : '--rw', w + 'px'); });
+      };
+      const up = () => {
+        hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+        hd.classList.remove('dragging'); document.body.classList.remove('resizing');
+        prefs[which === 'left' ? 'lw' : 'rw'] = Math.round(w); savePrefs(); placeThumb($('#tabs'));
+      };
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+    });
+    hd.addEventListener('dblclick', () => { prefs[which === 'left' ? 'lw' : 'rw'] = PANEL_W[which][0]; savePrefs(); applyLayout(); requestAnimationFrame(() => placeThumb($('#tabs'))); });
+  });
+  // the Point settings bar: drag it down to show more layers
+  (() => {
+    const bar = $('#layerSplit');
+    bar.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { bar.setPointerCapture(e.pointerId); } catch { }
+      const y0 = e.clientY, h0 = $('#layerList').offsetHeight; let hgt = h0, raf = 0;
+      bar.classList.add('dragging'); document.body.classList.add('resizing-v');
+      const mv = ev => { hgt = layerH(h0 + ev.clientY - y0); if (!raf) raf = requestAnimationFrame(() => { raf = 0; $('#layerList').style.setProperty('--layer-h', hgt + 'px'); }); };
+      const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); bar.classList.remove('dragging'); document.body.classList.remove('resizing-v'); prefs.layerH = hgt; savePrefs(); };
+      bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+    });
+    bar.addEventListener('dblclick', () => { prefs.layerH = LAYER_MIN; savePrefs(); applyLayout(); });
+    bar.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault();
+      prefs.layerH = layerH($('#layerList').offsetHeight + (e.key === 'ArrowDown' ? LAYER_ROW : -LAYER_ROW)); savePrefs(); applyLayout();
+    });
+  })();
+  // point handles fade out a couple of seconds after the mouse leaves the canvas (Settings › Canvas)
+  let idleT = null;
+  stage.addEventListener('pointerenter', () => { clearTimeout(idleT); overlay.classList.remove('idle'); });
+  stage.addEventListener('pointerleave', e => {
+    clearTimeout(idleT);
+    if (prefs.fadeHandles === false || e.pointerType === 'touch' || drag) return;
+    idleT = setTimeout(() => overlay.classList.add('idle'), 2000);
+  });
+
   function setWorkspace(ws) {
     if (ws === 'focus') { setFocus(true); return; }
     prefs.ws = ws; $('#app').dataset.ws = ws; savePrefs(); requestAnimationFrame(layoutBoard);
@@ -3848,7 +3949,7 @@ const GLAPP = (() => {
     const keepScroll = dock.querySelector('.kf-rows') ? dock.querySelector('.kf-rows').scrollTop : 0;
     dock.innerHTML = '';
     // tick spacing: at least ~38px between labels at the current track width
-    const narrow = innerWidth <= 900, trackPx = Math.max(120, narrow ? innerWidth - 130 : innerWidth - (prefs.ws === 'immersive' ? 0 : 236) - 304 - 168 - 248 - 70);
+    const narrow = innerWidth <= 900, trackPx = Math.max(120, narrow ? innerWidth - 130 : innerWidth - (prefs.ws === 'immersive' ? 0 : (prefs.lw || 236)) - (prefs.rw || 304) - 168 - 248 - 70);
     const step = [1, 2, 5, 10, 15, 30, 60, 120].find(st => L / st <= trackPx / 38) || 120;
     const ruler = h('div', { class: 'kf-ruler' });
     for (let t = 0; t <= L + 1e-6; t += step) ruler.append(h('span', { class: 'kf-tick', style: `left:${t / L * 100}%` }, t < 60 ? `${t}s` : mmss(t)));
@@ -4058,17 +4159,25 @@ const GLAPP = (() => {
     const custom = h('input', { type: 'color', value: prefs.accentHex || '#93a4ec', 'aria-label': 'Custom accent' });
     custom.oninput = () => { prefs.accentHex = custom.value; savePrefs(); applyTheme(); };
     sw.append(h('span', { class: 'swatch', style: `width:26px;height:26px;border-radius:50%;background:${prefs.accentHex || 'conic-gradient(in oklch longer hue, red, red)'}` }, custom));
+    const sideSeg = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
+    [['left', 'Left'], ['right', 'Right']].forEach(([k, l]) => sideSeg.append(h('button', { 'aria-pressed': String((prefs.side === 'right' ? 'right' : 'left') === k), onclick: () => { setSide(k); sideSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === l))); placeThumb(sideSeg); } }, l)));
+    const fadeIn = h('input', { type: 'checkbox' }); fadeIn.checked = prefs.fadeHandles !== false;
+    fadeIn.addEventListener('change', () => { prefs.fadeHandles = fadeIn.checked; savePrefs(); if (!fadeIn.checked) { clearTimeout(idleT); overlay.classList.remove('idle'); } });
+    const fadeTg = h('label', { class: 'check' }, h('span', { class: 'switch' }, fadeIn, h('span')), 'Fade point handles when the mouse leaves the canvas');
     const wsSeg = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
     [['studio', 'Studio'], ['immersive', 'Immersive'], ['focus', 'Focus']].forEach(([k, l]) => wsSeg.append(h('button', { 'aria-pressed': String((ui.focus ? 'focus' : prefs.ws) === k), onclick: () => { closePop(); setWorkspace(k); } }, l)));
     openPop(anchor, [
       sec('Theme', themeSeg),
       sec('Accent', sw),
       sec('Workspace', wsSeg, TIP('Tab hides everything but the canvas. Press Tab or Esc to bring it back.')),
+      sec('Layers panel', sideSeg, TIP('Put the layers on the right and the settings on the left. Drag the inner edge of either panel to resize it, and drag the Point settings bar to show more layers. Double-click any of them to reset.'),
+        h('button', { class: 'btn sm', onclick: () => { delete prefs.lw; delete prefs.rw; delete prefs.layerH; savePrefs(); applyLayout(); requestAnimationFrame(() => { layoutBoard(); placeThumb($('#tabs')); }); toast('Panel sizes reset.'); } }, 'Reset panel sizes')),
+      sec('Canvas', fadeTg),
       h('div', { class: 'psec about' },
         h('div', { class: 'about-row' }, h('b', {}, 'Gradient Lab'), h('span', { class: 'ver mono' }, 'v' + GL_VERSION)),
         h('div', { class: 'hint' }, `Built ${GL_BUILT}.`, ' ', h('a', { href: 'https://github.com/mbeckerone-create/gradientlab/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener' }, 'What’s new')))
     ]);
-    requestAnimationFrame(() => { placeThumb(themeSeg); placeThumb(wsSeg); });
+    requestAnimationFrame(() => { placeThumb(themeSeg); placeThumb(wsSeg); placeThumb(sideSeg); });
   }
   const modals = [];
   function openModal({ title, body, foot, narrow, onClose, tip }) {
@@ -4592,6 +4701,7 @@ const GLAPP = (() => {
   }
   applyTheme();
   $('#app').dataset.ws = prefs.ws === 'immersive' ? 'immersive' : 'studio';
+  applyLayout();
   setMode(ui.mode, true);
   stage.dataset.tool = ui.tool; renderToolbar();
   refreshAll();
