@@ -17,6 +17,7 @@ The version lives in `VERSION`. `bash build.sh` stamps it into the app, which sh
   - The Gradient Maker opens on the Colour tab with the Wheel section open.
   - The selected point is folded and Arrange points is open.
   - The Palette Maker opens on its Wheel tab.
+- New logo: a blue-to-orange gradient. It shows on the main menu, the Main menu button and the Palette Maker back button, and it is the browser-tab icon. To change it, replace `assets/logo-source.jpg` and run `bash tools/build-logo.sh`.
 
 ## 1.9.0 · 2026-11-29
 

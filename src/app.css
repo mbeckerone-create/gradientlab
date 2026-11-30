@@ -68,7 +68,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 /* ── Top bar ── */
 .topbar { grid-area: top; display: flex; align-items: center; gap: 6px; padding: 0 4px; min-width: 0; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; margin-right: 6px; }
-.logo { width: 20px; height: 20px; border-radius: 6px; background: radial-gradient(70% 70% at 30% 30%, oklch(0.78 0.15 60), transparent 70%), radial-gradient(70% 70% at 75% 75%, oklch(0.55 0.2 320), transparent 70%), oklch(0.3 0.1 290); box-shadow: 0 0 0 1px var(--line) inset; }
+.logo { width: 20px; height: 20px; border-radius: 6px; background: var(--logo-img) center / cover no-repeat, oklch(0.4 0.15 320); box-shadow: 0 0 0 1px var(--line) inset; }
 .doc-name { background: transparent; border: var(--b) solid transparent; border-radius: var(--r-ctl); padding: 4px 8px; width: 150px; color: var(--fg2); min-width: 60px; }
 .doc-name:hover { border-color: var(--line); }
 .doc-name:focus { border-color: var(--line2); color: var(--fg); outline: none; background: var(--s1); }
