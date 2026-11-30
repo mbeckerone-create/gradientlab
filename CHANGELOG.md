@@ -8,6 +8,19 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.11.0 · 2026-11-30
+
+- **Canvas toolbar** floating at the top of the canvas. Each tool has a one-key shortcut:
+  - **Move (V):** drag points and grips, as before.
+  - **Hand (H):** pan from anywhere, even on top of a point. The middle mouse button pans with any tool.
+  - **Gradient (G):** press where the new point's centre goes and drag to size it. Shift keeps it round; Band takes its angle and width from the drag; a click without dragging makes a medium point.
+    - Press and hold the button, right-click it or click it again for the shape list: Ellipse, Box, Band, Polygon, Ring and Pen.
+    - Pen starts a custom shape where you click. Keep clicking to add corners, then press Enter to close the shape.
+  - **Transform (T):** a box around every point. Drag inside to move them all, drag a handle to scale from the opposite side (corners keep proportions unless you hold Shift), or drag the round handle to rotate (Shift snaps to 15°).
+  - **Warp pins (W):** turns on Warp in pin mode. Click to drop a pin and drag it to push the gradient.
+  - **Zoom (Z):** click to zoom in, Alt-click to zoom out.
+- The custom-shape drawing bar sits below the toolbar so they never overlap.
+
 ## 1.10.0 · 2026-11-29
 
 - **Keyframe timeline (Motion mode):**

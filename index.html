@@ -756,13 +756,40 @@ body.maker-on .app { visibility: hidden; }
 .pb-grid .pal-name { font-size: 11.5px; }
 .pal-card.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .pb-grid .pal-card:hover { transform: translateY(-1px); border-color: var(--fg3); }
+
+/* v1.11 · floating canvas toolbar */
+.toolbar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px;
+  background: color-mix(in oklch, var(--s1) 88%, transparent); border: var(--b) solid var(--line); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.tool { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--fg2); cursor: pointer; }
+.tool:hover { background: var(--hover); color: var(--fg); }
+.tool.on { background: var(--accent-soft); color: var(--accent); }
+.tool .i { width: 18px; height: 18px; }
+.tool-more { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-left: 4px solid transparent; border-bottom: 4px solid currentColor; opacity: .7; }
+.tool-sep { width: 1px; height: 20px; background: var(--line2); margin: 0 3px; }
+.tool-item { justify-content: flex-start; }
+.tool-item .ti { display: grid; place-items: center; width: 20px; }
+.tool-item .ti .i { width: 16px; height: 16px; }
+.tool-item.on { color: var(--accent); background: var(--accent-soft); }
+.menu-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); padding: 6px 10px 4px; }
+.modebar { top: 60px; }
+.app.focus .toolbar { display: none !important; }
+.stage[data-tool="hand"], .stage[data-tool="hand"] * { cursor: grab; }
+.stage[data-tool="shape"] #overlay, .stage[data-tool="pins"] #overlay { cursor: crosshair; }
+.stage[data-tool="zoom"] #overlay { cursor: zoom-in; }
+.ov-gbox { fill: none; stroke: #fff; stroke-width: 1; stroke-dasharray: 4 3; filter: drop-shadow(0 0 1px rgb(0 0 0 / .6)); }
+.ov-ghandle { fill: #fff; stroke: rgb(0 0 0 / .45); stroke-width: 1; cursor: nwse-resize; }
+.ov-ghandle[data-g="t"], .ov-ghandle[data-g="b"] { cursor: ns-resize; }
+.ov-ghandle[data-g="l"], .ov-ghandle[data-g="r"] { cursor: ew-resize; }
+.ov-ghandle[data-g="tr"], .ov-ghandle[data-g="bl"] { cursor: nesw-resize; }
+.stage[data-tool="transform"] #overlay { cursor: move; }
+@media (max-width: 900px) { .toolbar { top: 8px; } .tool { width: 30px; height: 30px; } }
 </style>
 </head>
 <body>
 <div id="app" class="app" data-mode="still" data-ws="studio">
   <header class="topbar">
     <button id="btnSide" class="btn ghost icon-btn" title="Show or hide layers" aria-label="Show or hide layers"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.10.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
+    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.11.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
     <input id="docName" class="doc-name" value="Untitled" aria-label="Document name" spellcheck="false">
     <button id="btnSave" class="btn ghost" title="Save project (name it first)" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg><span class="lbl">Save</span></button>
     <button id="btnCanvas" class="chip-btn proj-btn" title="Canvas size, seed, shuffle and palette" aria-haspopup="dialog"><span>Project Settings</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -798,6 +825,7 @@ body.maker-on .app { visibility: hidden; }
 
   <main class="stage" id="stage">
     <div class="board" id="board"><canvas id="view"></canvas><img class="svgprev" id="svgPrev" alt="" hidden><svg id="overlay"></svg></div>
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Canvas tools"></div>
     <div class="modebar" id="modebar" hidden></div>
     <div class="zoom-pill"><button id="zOut" aria-label="Zoom out">−</button><button id="zFit">Fit</button><button id="zIn" aria-label="Zoom in">+</button><span class="mono" id="zVal">100%</span></div>
     <div class="stage-chip" id="stageChip">16:9</div>
@@ -829,7 +857,7 @@ body.maker-on .app { visibility: hidden; }
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
-const GL_VERSION = '1.10.0', GL_BUILT = '2026-11-30';
+const GL_VERSION = '1.11.0', GL_BUILT = '2026-11-30';
 </script>
 <script>
 /* ── Gradient Lab · colour + math helpers ─────────────────────────────── */
@@ -2259,7 +2287,15 @@ const GLAPP = (() => {
       overlay.innerHTML = s; return;
     }
     overlay.classList.toggle('gz-off', !!ui.gizmoOff);
-    if (p && p.on) {
+    const gb = ui.tool === 'transform' ? groupBox() : null;
+    if (gb) {
+      const { l, t, r, b, cx } = gb;
+      s += `<rect class="ov-gbox" x="${l}" y="${t}" width="${r - l}" height="${b - t}"/><line class="ov-axis" x1="${cx}" y1="${t}" x2="${cx}" y2="${t - 26}"/>`;
+      const hs = [['tl', l, t], ['t', cx, t], ['tr', r, t], ['r', r, (t + b) / 2], ['br', r, b], ['b', cx, b], ['bl', l, b], ['l', l, (t + b) / 2]];
+      hs.forEach(([g, x, y]) => { s += `<rect class="ov-ghandle" data-h="gbox" data-g="${g}" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="2"><title>Scale</title></rect>`; });
+      s += `<circle class="ov-grip rot" data-h="gbox" data-g="rot" cx="${cx}" cy="${t - 26}" r="7"><title>Rotate all</title></circle>`;
+    }
+    if (p && p.on && !gb) {
       s += '<g class="ov-gizmo">';
       if (p.shape === 2) {
         const L = (bw + bh) * 2, a1 = fromLocal(p, -L / (p.sx * bh), -1), b1 = fromLocal(p, L / (p.sx * bh), -1), a2 = fromLocal(p, -L / (p.sx * bh), 1), b2 = fromLocal(p, L / (p.sx * bh), 1);
@@ -2297,16 +2333,107 @@ const GLAPP = (() => {
     overlay.innerHTML = s;
   }
 
+  /* ── Canvas toolbar ──
+     Move (V): drag points and grips · Hand (H): pan anywhere · Gradient (G): drag on the canvas to
+     draw a new point, sized as you drag; hold or use the arrow to pick its shape · Transform (T):
+     move, scale and rotate every point together · Warp pins (W): drop pins and push the gradient ·
+     Zoom (Z): click to zoom in, Alt-click to zoom out. */
+  const TOOL_ICONS = {
+    move: '<path d="M5 3.5 18.5 11l-6 1.6-2.4 6z"/>',
+    hand: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5"/><path d="M11 11V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M14 11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.8a6 6 0 0 1-4.9-2.6L3.6 14a1.5 1.5 0 0 1 2.5-1.7L8 15"/>',
+    transform: '<rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="2.5 2.5"/><rect x="3" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/>',
+    pins: '<path d="M12 21s-6-5.4-6-10.5a6 6 0 0 1 12 0C18 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/>',
+    zoom: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M8 10.5h5M10.5 8v5"/>'
+  };
+  const SHAPE_TOOLS = [[0, 'Ellipse', '<ellipse cx="12" cy="12" rx="8" ry="6.5"/>'], [1, 'Box', '<rect x="4.5" y="5.5" width="15" height="13" rx="3.5"/>'],
+    [2, 'Band', '<path d="M3 8.5h18M3 15.5h18"/>'], [3, 'Polygon', '<path d="m12 3.5 8 5.8-3 9.2H7l-3-9.2z"/>'], [5, 'Ring', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>'],
+    [4, 'Pen (custom shape)', '<path d="M4 20 6 14 16 4l4 4-10 10z"/><path d="m14 6 4 4"/>']];
+  ui.tool = 'move'; ui.shapeTool = 0;
+  const svgI = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+  function setTool(t) {
+    if (ui.drawing && t !== 'shape') cancelDraw();
+    ui.tool = t; stage.dataset.tool = t;
+    if (t === 'pins' && !(doc.warp.on && doc.warp.mode === 'pins')) {
+      doc.warp.on = true; doc.warp.mode = 'pins'; changed(true); commit();
+      toast('Warp pins: click the canvas to drop a pin, then drag it to push the gradient.');
+    }
+    renderToolbar(); drawOverlay();
+  }
+  function shapeFlyout(anchor) {
+    const item = ([v, label, icon]) => h('button', { class: 'menu-item tool-item' + (ui.shapeTool === v ? ' on' : ''), role: 'menuitemradio', 'aria-checked': String(ui.shapeTool === v), onclick: () => { closePop(); ui.shapeTool = v; setTool('shape'); } },
+      h('span', { class: 'ti', html: svgI(icon) }), h('span', {}, label));
+    openPop(anchor, [h('div', { class: 'menu', role: 'menu', 'aria-label': 'Gradient shape' }, h('div', { class: 'menu-label' }, 'Draw a gradient point'), ...SHAPE_TOOLS.map(item))]);
+  }
+  function renderToolbar() {
+    const bar = $('#toolbar'); bar.innerHTML = '';
+    const btn = (t, label, key, icon, extra) => {
+      const b = h('button', { class: 'tool' + (ui.tool === t ? ' on' : ''), 'aria-pressed': String(ui.tool === t), title: `${label} (${key})`, 'aria-label': `${label} (${key})`, html: svgI(icon) + (extra || '') });
+      b.addEventListener('click', () => setTool(t));
+      return b;
+    };
+    const cur = SHAPE_TOOLS.find(s => s[0] === ui.shapeTool) || SHAPE_TOOLS[0];
+    const shapeBtn = btn('shape', `Gradient: ${cur[1]}`, 'G', cur[2], '<i class="tool-more"></i>');
+    // click picks the tool; press and hold (or right-click, or the little corner) opens the shape list
+    let holdT = null, held = false;
+    shapeBtn.addEventListener('pointerdown', e => { held = false; holdT = setTimeout(() => { held = true; shapeFlyout(shapeBtn); }, 380); });
+    ['pointerup', 'pointerleave'].forEach(ev => shapeBtn.addEventListener(ev, () => clearTimeout(holdT)));
+    shapeBtn.addEventListener('click', e => { if (held) { e.stopImmediatePropagation(); held = false; return; } if (e.target.closest('.tool-more') || ui.tool === 'shape') { e.stopImmediatePropagation(); setTool('shape'); shapeFlyout(shapeBtn); } }, true);
+    shapeBtn.addEventListener('contextmenu', e => { e.preventDefault(); shapeFlyout(shapeBtn); });
+    bar.append(btn('move', 'Move', 'V', TOOL_ICONS.move), btn('hand', 'Hand', 'H', TOOL_ICONS.hand), h('span', { class: 'tool-sep' }), shapeBtn,
+      btn('transform', 'Transform all points', 'T', TOOL_ICONS.transform), btn('pins', 'Warp pins', 'W', TOOL_ICONS.pins), h('span', { class: 'tool-sep' }), btn('zoom', 'Zoom', 'Z', TOOL_ICONS.zoom));
+  }
+  // bounding box of every visible point (board px), for the Transform tool
+  function groupBox() {
+    const pts = doc.points.filter(q => q.on); if (!pts.length) return null;
+    let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+    // bands run forever, so only their thickness counts; the box stays on the canvas so its handles can be reached
+    pts.forEach(q => { const cx = q.x * ui.bw, cy = q.y * ui.bh, ext = (q.shape === 2 ? q.sy : Math.max(q.sx, q.sy)) * ui.bh; l = Math.min(l, cx - ext); r = Math.max(r, cx + ext); t = Math.min(t, cy - ext); b = Math.max(b, cy + ext); });
+    l = Math.max(l, 0); t = Math.max(t, 0); r = Math.min(r, ui.bw); b = Math.min(b, ui.bh);
+    if (r - l < 12) { const c = (l + r) / 2; l = c - 6; r = c + 6; }
+    if (b - t < 12) { const c = (t + b) / 2; t = c - 6; b = c + 6; }
+    return { l, t, r, b, cx: (l + r) / 2, cy: (t + b) / 2 };
+  }
+  function newPointAt(x, y, shape) {
+    const s = selPt();
+    const H = s ? M.wrapHue(s.H + 65) : Math.random() * 360;
+    const p = makePoint({ x, y, sx: .01, sy: .01, shape, H, H2: M.wrapHue(H + 60), L: s ? s.L : .7, C: s ? s.C : .15, slot: doc.points.length, falloff: shape === 5 ? 1.2 : 1.6 });
+    if (shape === 2) p.sy = .01;
+    doc.points.push(p); ui.sel = p.id; ui.gizmoOff = false; applyColour(doc);
+    return p;
+  }
+
   /* ── Canvas interaction ── */
   function boardXY(e) { const r = board.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   function inBoard(X, Y) { return X >= 0 && Y >= 0 && X <= ui.bw && Y <= ui.bh; }
   let drag = null;
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.button !== 1) return;
-    if (e.target.closest('.zoom-pill, .modebar')) return;
+    if (e.target.closest('.zoom-pill, .modebar, .toolbar')) return;
     const hEl = e.target.closest('[data-h]');
     const [X, Y] = boardXY(e);
-    stage.setPointerCapture(e.pointerId);
+    try { stage.setPointerCapture(e.pointerId); } catch { }
+    const tool = ui.tool;
+    if (e.button === 1 || tool === 'hand') { drag = { type: 'pan', x0: e.clientX, y0: e.clientY, px: ui.panX, py: ui.panY, moved: false, X, Y, hand: true }; e.preventDefault(); return; }
+    if (tool === 'zoom') { drag = null; const st = stage.getBoundingClientRect(); setZoom(ui.zoom * (e.altKey || e.shiftKey ? 1 / 1.5 : 1.5), e.clientX - st.left, e.clientY - st.top); return; }
+    if (tool === 'transform') {
+      const box = groupBox();
+      if (hEl && hEl.dataset.h === 'gbox' && box) {
+        drag = { type: 'gbox', g: hEl.dataset.g, box, X0: X, Y0: Y, snap: doc.points.map(q => ({ x: q.x, y: q.y, sx: q.sx, sy: q.sy, rot: q.rot })) };
+        e.preventDefault(); return;
+      }
+      if (box && X >= box.l && X <= box.r && Y >= box.t && Y <= box.b) {
+        drag = { type: 'gbox', g: 'move', box, X0: X, Y0: Y, snap: doc.points.map(q => ({ x: q.x, y: q.y, sx: q.sx, sy: q.sy, rot: q.rot })) };
+        e.preventDefault(); return;
+      }
+      drag = { type: 'pan', x0: e.clientX, y0: e.clientY, px: ui.panX, py: ui.panY, moved: false, X, Y }; return;
+    }
+    if (tool === 'shape' && doc.warp.on && !hEl) { toast('Warp is on. Turn it off in Effects to draw points.'); drag = null; return; }
+    if (tool === 'shape' && !ui.drawing && inBoard(X, Y) && !(hEl && (hEl.dataset.h === 'grip' || hEl.dataset.h === 'vert')) && !doc.warp.on) {
+      if (doc.points.length >= 16) { toast('16 points is the limit. Delete one to draw another.'); return; }
+      const p = newPointAt(X / ui.bw, Y / ui.bh, ui.shapeTool);
+      drag = { type: 'create', id: p.id, X0: X, Y0: Y, moved: false };
+      renderLayers(); drawOverlay(); requestRender(); e.preventDefault(); return;
+    }
     if (hEl && e.button === 0) {
       const type = hEl.dataset.h;
       if (type === 'pt') {
@@ -2332,6 +2459,39 @@ const GLAPP = (() => {
         ui.panX = drag.px + dx; ui.panY = drag.py + dy; layoutBoard(); return;
       }
       case 'pt': p.x = (X - drag.ox) / ui.bw; p.y = (Y - drag.oy) / ui.bh; break;
+      case 'create': {
+        // drawing a new point: the press is its centre, the drag sets its size (Shift keeps it round)
+        const dx = X - drag.X0, dy = Y - drag.Y0;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        drag.moved = true;
+        if (p.shape === 2) { p.rot = Math.atan2(dy, dx) + Math.PI / 2; p.sx = 2; p.sy = Math.max(.01, Math.hypot(dx, dy) / ui.bh); }
+        else {
+          let w = Math.max(.01, Math.abs(dx) / ui.bh), hh = Math.max(.01, Math.abs(dy) / ui.bh);
+          if (e.shiftKey || p.shape === 5 || p.shape === 3) w = hh = Math.max(.01, Math.hypot(dx, dy) / ui.bh);
+          p.sx = w; p.sy = hh; p.rot = 0;
+        }
+        break;
+      }
+      case 'gbox': {
+        const b = drag.box, S = drag.snap, g = drag.g;
+        if (g === 'move') {
+          const dx = (X - drag.X0) / ui.bw, dy = (Y - drag.Y0) / ui.bh;
+          doc.points.forEach((q, i) => { if (!S[i]) return; q.x = S[i].x + dx; q.y = S[i].y + dy; });
+        } else if (g === 'rot') {
+          const a = Math.atan2(Y - b.cy, X - b.cx) - Math.atan2(drag.Y0 - b.cy, drag.X0 - b.cx);
+          const ang = e.shiftKey ? Math.round(a / (Math.PI / 12)) * (Math.PI / 12) : a, c = Math.cos(ang), sn = Math.sin(ang);
+          doc.points.forEach((q, i) => { if (!S[i]) return; const px = S[i].x * ui.bw - b.cx, py = S[i].y * ui.bh - b.cy; q.x = (b.cx + px * c - py * sn) / ui.bw; q.y = (b.cy + px * sn + py * c) / ui.bh; q.rot = S[i].rot + ang; });
+        } else {
+          // scale from the opposite side; corners keep proportions unless Shift is held
+          const hx = g.includes('l') ? -1 : g.includes('r') ? 1 : 0, hy = g.includes('t') ? -1 : g.includes('b') ? 1 : 0;
+          const ax = hx < 0 ? b.r : b.l, ay = hy < 0 ? b.b : b.t, gx = hx < 0 ? b.l : b.r, gy = hy < 0 ? b.t : b.b;
+          let kx = hx ? (X - ax) / ((gx - ax) || 1) : 1, ky = hy ? (Y - ay) / ((gy - ay) || 1) : 1;
+          if (hx && hy && !e.shiftKey) kx = ky = Math.max(Math.abs(kx), Math.abs(ky)) * Math.sign(kx || 1);
+          kx = Math.max(.05, Math.abs(kx)); ky = Math.max(.05, Math.abs(ky));
+          doc.points.forEach((q, i) => { if (!S[i]) return; q.x = (ax + (S[i].x * ui.bw - ax) * kx) / ui.bw; q.y = (ay + (S[i].y * ui.bh - ay) * ky) / ui.bh; q.sx = clamp(S[i].sx * (hx ? kx : 1), .005, 4); q.sy = clamp(S[i].sy * (hy ? ky : 1), .005, 4); });
+        }
+        break;
+      }
       case 'grip': {
         const c = [p.x * ui.bw, p.y * ui.bh], dx = X - c[0], dy = Y - c[1], co = Math.cos(p.rot), si = Math.sin(p.rot);
         const ax = co * dx + si * dy, ay = -si * dx + co * dy;
@@ -2354,6 +2514,13 @@ const GLAPP = (() => {
   function endDrag(e) {
     if (!drag) return;
     const d = drag; drag = null; stage.classList.remove('panning');
+    if (d.type === 'create') {
+      const p = doc.points.find(q => q.id === d.id);
+      if (p && !d.moved) { p.sx = p.sy = .3; if (p.shape === 2) { p.sx = 2; p.sy = .12; } }
+      if (p && p.shape === 4) { p.sx = p.sy = Math.max(p.sx, .35); startDraw(); addVertex(d.X0, d.Y0); toast('Pen: click to add corners, Enter to close the shape, Esc to cancel.'); return; }
+      changed(true); commit(); return;
+    }
+    if (d.type === 'gbox') { changed(true); commit(); return; }
     if (d.type === 'pan') {
       if (d.moved) return;
       if (!ui.drawing && !doc.warp.on && !ui.gizmoOff && selPt()) { ui.gizmoOff = true; overlay.classList.add('gz-off'); }
@@ -4381,6 +4548,12 @@ const GLAPP = (() => {
     else if (k === '1') setMode('still'); else if (k === '2') setMode('motion'); else if (k === '3') setMode('vector');
     else if (k === 'Tab') { e.preventDefault(); setFocus(!ui.focus); }
     else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deletePoint(); }
+    else if (k === 'v' || k === 'V') setTool('move');
+    else if (k === 'h' || k === 'H') setTool('hand');
+    else if (k === 'g' || k === 'G') setTool('shape');
+    else if (k === 't' || k === 'T') setTool('transform');
+    else if (k === 'w' || k === 'W') setTool('pins');
+    else if (k === 'z' || k === 'Z') setTool('zoom');
   });
 
   /* ── Tooltip layer for "?" help icons ── */
@@ -4410,6 +4583,7 @@ const GLAPP = (() => {
   applyTheme();
   $('#app').dataset.ws = prefs.ws === 'immersive' ? 'immersive' : 'studio';
   setMode(ui.mode, true);
+  stage.dataset.tool = ui.tool; renderToolbar();
   refreshAll();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
   window.addEventListener('resize', () => { closePop(); placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
