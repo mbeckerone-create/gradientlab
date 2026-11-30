@@ -1,0 +1,488 @@
+<title>Gradient Lab Rulebook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (≈ 860px) with full-bleed diagram rows; the page itself uses the tokens it proposes for the app. */
+:root {
+  /* dark-first: the app is a studio, the canvas is the brightest thing on screen */
+  --s0: oklch(0.15 0.008 265);   /* base surface */
+  --s1: oklch(0.19 0.01 265);    /* raised */
+  --s2: oklch(0.23 0.012 265);   /* highest */
+  --fg: oklch(0.95 0.005 265);
+  --fg2: oklch(0.72 0.012 265);
+  --fg3: oklch(0.56 0.012 265);
+  --line: rgb(255 255 255 / 0.10);
+  --line2: rgb(255 255 255 / 0.18);
+  --accent: oklch(0.74 0.12 268);
+  --accent-ink: oklch(0.2 0.04 268);
+  --warn: oklch(0.8 0.13 75);
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 16px; --gap: 8px; --b: 1px;
+  --r-in: calc(var(--r) - var(--b) - var(--gap)); /* 7px, concentric */
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --s0: oklch(0.975 0.004 265); --s1: oklch(1 0 0); --s2: oklch(0.955 0.006 265);
+  --fg: oklch(0.2 0.01 265); --fg2: oklch(0.42 0.012 265); --fg3: oklch(0.55 0.012 265);
+  --line: rgb(0 0 0 / 0.10); --line2: rgb(0 0 0 / 0.18);
+  --accent: oklch(0.52 0.16 268); --accent-ink: oklch(0.99 0 0); --warn: oklch(0.55 0.13 65);
+  color-scheme: light; } }
+:root[data-theme="light"] {
+  --s0: oklch(0.975 0.004 265); --s1: oklch(1 0 0); --s2: oklch(0.955 0.006 265);
+  --fg: oklch(0.2 0.01 265); --fg2: oklch(0.42 0.012 265); --fg3: oklch(0.55 0.012 265);
+  --line: rgb(0 0 0 / 0.10); --line2: rgb(0 0 0 / 0.18);
+  --accent: oklch(0.52 0.16 268); --accent-ink: oklch(0.99 0 0); --warn: oklch(0.55 0.13 65);
+  color-scheme: light; }
+
+* { box-sizing: border-box; }
+body { background: var(--s0); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 64px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.15; letter-spacing: -0.02em; }
+h1 { font-size: clamp(34px, 6vw, 56px); font-weight: 700; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg3); }
+.muted { color: var(--fg2); }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { background: var(--s2); border: var(--b) solid var(--line); padding: 1px 5px; border-radius: 5px; }
+section { display: flex; flex-direction: column; gap: 20px; }
+.sec-head { display: flex; flex-direction: column; gap: 8px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* hero */
+.hero { display: flex; flex-direction: column; gap: 20px; }
+.stage { position: relative; border-radius: var(--r); border: var(--b) solid var(--line); padding: var(--gap); background: var(--s1); }
+.stage canvas { display: block; width: 100%; aspect-ratio: 16 / 7; max-width: 100%; border-radius: var(--r-in); background: #0b0710; }
+.stage .hud { position: absolute; left: calc(var(--gap) + 12px); bottom: calc(var(--gap) + 12px); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chip { font-family: var(--mono); font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgb(0 0 0 / 0.45); color: #fff; border: 1px solid rgb(255 255 255 / 0.16); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
+.stage button.chip { cursor: pointer; font: inherit; font-family: var(--mono); font-size: 12px; }
+.lede { font-size: 18px; color: var(--fg2); }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; }
+.src { font-family: var(--mono); font-size: 12px; color: var(--fg2); border: var(--b) solid var(--line); border-radius: 999px; padding: 2px 10px; }
+
+/* modes */
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.mode { background: var(--s1); border: var(--b) solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mode .sw { height: 64px; border-radius: calc(var(--r) - var(--b) - 18px + 10px); }
+.mode ul { margin: 0; padding-left: 18px; color: var(--fg2); display: flex; flex-direction: column; gap: 4px; }
+.mode .out { font-family: var(--mono); font-size: 12px; color: var(--fg3); border-top: var(--b) solid var(--line); padding-top: 10px; margin-top: auto; }
+.sw-still { background: radial-gradient(60% 90% at 25% 30%, oklch(0.72 0.17 55), transparent 70%), radial-gradient(60% 90% at 80% 70%, oklch(0.45 0.2 330), transparent 70%), oklch(0.18 0.05 300); }
+.sw-motion { background: linear-gradient(90deg in oklch, oklch(0.7 0.16 45), oklch(0.42 0.18 320), oklch(0.7 0.16 45)); background-size: 200% 100%; animation: pan 8s linear infinite; }
+.sw-vector { background:
+  radial-gradient(circle at 30% 50%, transparent 26px, var(--accent) 27px 28px, transparent 29px),
+  radial-gradient(circle at 62% 50%, transparent 20px, var(--fg2) 21px 22px, transparent 23px),
+  var(--s2); }
+@keyframes pan { to { background-position: -200% 0; } }
+
+/* layout diagram */
+.diagram-scroll { overflow-x: auto; border-radius: var(--r); }
+.shell { min-width: 720px; border: var(--b) solid var(--line2); border-radius: var(--r); padding: var(--gap); background: var(--s0);
+  display: grid; grid-template-columns: 170px 1fr 230px; grid-template-rows: 44px 300px 64px; gap: var(--gap); font-size: 12px; }
+.z { border-radius: var(--r-in); border: var(--b) solid var(--line); background: var(--s1); padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.z b { font-size: 12px; font-weight: 600; }
+.z span { color: var(--fg3); line-height: 1.4; }
+.top { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 6px 8px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--s2); border: var(--b) solid var(--line); }
+.seg i { font-style: normal; padding: 3px 10px; border-radius: 5px; color: var(--fg2); }
+.seg i.on { background: var(--s0); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); }
+.btn-p { margin-left: auto; background: var(--accent); color: var(--accent-ink); border-radius: 7px; padding: 4px 12px; font-weight: 600; }
+.ghost { color: var(--fg2); border: var(--b) solid var(--line); border-radius: 7px; padding: 3px 9px; }
+.canvasz { background: radial-gradient(50% 70% at 30% 35%, oklch(0.7 0.16 50 / 0.9), transparent 70%), radial-gradient(50% 70% at 75% 70%, oklch(0.45 0.2 325 / 0.9), transparent 70%), oklch(0.17 0.05 300); color: #fff; position: relative; }
+.canvasz span { color: rgb(255 255 255 / 0.75); }
+.canvasz .pill { position: absolute; left: 10px; bottom: 10px; background: rgb(0 0 0 / 0.45); border-radius: 999px; padding: 2px 10px; font-family: var(--mono); }
+.canvasz .size { position: absolute; right: 10px; bottom: 10px; background: rgb(0 0 0 / 0.45); border-radius: 999px; padding: 2px 10px; font-family: var(--mono); }
+.tabs { display: flex; gap: 2px; border-bottom: var(--b) solid var(--line); padding-bottom: 6px; }
+.tabs i { font-style: normal; padding: 2px 8px; border-radius: 6px; color: var(--fg3); }
+.tabs i.on { background: var(--s2); color: var(--fg); }
+.timeline { grid-column: 2 / 3; flex-direction: row; align-items: center; gap: 10px; border-style: dashed; }
+.track { flex: 1; height: 6px; border-radius: 3px; background: var(--s2); position: relative; }
+.track::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 17%; border-radius: 3px; background: var(--accent); }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; }
+.legend div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.legend b { font-weight: 600; }
+.legend span { color: var(--fg2); }
+
+/* rules */
+.group { display: flex; flex-direction: column; border-top: var(--b) solid var(--line); }
+.group > h3 { padding: 14px 0 6px; color: var(--fg); }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 4px 24px; padding: 12px 0; border-bottom: var(--b) solid var(--line); }
+.rule:last-child { border-bottom: 0; }
+.rule .what { font-weight: 500; }
+.rule .how { color: var(--fg2); }
+.rule .tag { grid-column: 1 / -1; font-family: var(--mono); font-size: 11px; color: var(--fg3); }
+@media (max-width: 640px) { .rule { grid-template-columns: minmax(0, 1fr); } }
+
+/* tokens */
+.tok { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.t { border: var(--b) solid var(--line); border-radius: var(--r); padding: var(--gap); background: var(--s1); display: flex; flex-direction: column; gap: 8px; }
+.t .c { height: 52px; border-radius: var(--r-in); border: var(--b) solid var(--line); }
+.t .n { font-family: var(--mono); font-size: 11.5px; color: var(--fg2); padding: 0 4px 2px; line-height: 1.4; }
+.corner { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.demo { display: flex; flex-direction: column; gap: 8px; }
+.demo .outer { border: 1px solid var(--line2); background: var(--s1); padding: 8px; border-radius: 16px; display: flex; gap: 8px; }
+.demo .inner { flex: 1; background: var(--accent); color: var(--accent-ink); padding: 10px; font-weight: 600; text-align: center; font-size: 13px; }
+.demo.bad .inner { border-radius: 16px; }
+.demo.good .inner { border-radius: 7px; }
+.demo .cap { font-size: 13px; color: var(--fg2); }
+
+/* tables */
+.tbl-scroll { overflow-x: auto; border: var(--b) solid var(--line); border-radius: var(--r); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: var(--b) solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg3); font-weight: 500; background: var(--s1); }
+tr:last-child td { border-bottom: 0; }
+td.k { white-space: nowrap; }
+kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 5px; border: var(--b) solid var(--line2); border-bottom-width: 2px; background: var(--s1); }
+td { font-variant-numeric: tabular-nums; }
+
+/* decisions */
+.decisions { display: flex; flex-direction: column; gap: 10px; }
+.dec { border: var(--b) solid var(--line); border-left: 3px solid var(--warn); border-radius: 6px var(--r) var(--r) 6px; background: var(--s1); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.dec .q { font-weight: 600; }
+.dec .rec { color: var(--fg2); }
+.dec .rec b { color: var(--fg); font-weight: 600; }
+
+.check { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 24px; }
+.check li { display: flex; gap: 10px; color: var(--fg2); }
+.check li::before { content: ""; flex: none; width: 14px; height: 14px; margin-top: 4px; border: 1.5px solid var(--line2); border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) { .sw-motion { animation: none; } }
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Design rulebook · draft for review · 29 Nov 2026</div>
+  <h1>Gradient Lab Rulebook</h1>
+  <p class="lede">The rules I'll follow to rebuild Gradient Lab as its own app, with three modes: Still, Motion for the LED wall, and Vector for Illustrator. Nothing gets built until you've signed off on this page.</p>
+  <div class="stage">
+    <canvas id="hero" width="1600" height="700" aria-label="Animated grainy gradient loop, a preview of Motion mode"></canvas>
+    <div class="hud">
+      <span class="chip">Motion preview</span>
+      <span class="chip" id="clock">00:00 / 00:20</span>
+      <span class="chip">loop · grain on</span>
+      <button class="chip" id="pp" type="button" aria-label="Pause preview">Pause</button>
+    </div>
+  </div>
+  <div class="sources">
+    <span class="src">GRADIENT-LAB-SPEC.md</span>
+    <span class="src">design-rules-for-claude.md</span>
+    <span class="src">design-cheat-sheet-rulebook.md</span>
+    <span class="src">nested-corners-math.md</span>
+    <span class="src">shot-timer-ui-lessons.md</span>
+    <span class="src">maydin-dashboard-ui-brief.md</span>
+    <span class="src">Examples/Screen Recording (StoryLoop loop)</span>
+  </div>
+</header>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">What the app does</div>
+    <h2>One document, three modes</h2>
+    <p class="muted">All three modes share the same gradient: the colour points, effects and seed. A switch at the top changes what you're making and which controls show up. You never lose your work when you switch.</p>
+  </div>
+  <div class="modes">
+    <div class="mode">
+      <div class="sw sw-still"></div>
+      <h3>Still · photo</h3>
+      <ul>
+        <li>Everything in the current spec: up to 16 points, shapes, harmony, warp, grain, glow, bands</li>
+        <li>Seed and Shuffle, Library, 50-step undo, now with redo</li>
+      </ul>
+      <div class="out">Exports JPEG, PNG (with transparent backdrop), WebP, up to 12000 px</div>
+    </div>
+    <div class="mode">
+      <div class="sw sw-motion"></div>
+      <h3>Motion · LED video</h3>
+      <ul>
+        <li>Points drift on slow loops, like your StoryLoop example</li>
+        <li>Seamless loop: the last frame lands back on the first</li>
+        <li>Sizes for the LED wall, plus a custom pixel map</li>
+        <li>Grain can move with the video or stay still</li>
+      </ul>
+      <div class="out">Exports MP4 (H.264) or WebM, plus a PNG sequence for Resolve</div>
+    </div>
+    <div class="mode">
+      <div class="sw sw-vector"></div>
+      <h3>Vector · Illustrator</h3>
+      <ul>
+        <li>Each colour point becomes its own named layer</li>
+        <li>Shapes stay editable paths with gradient fills</li>
+        <li>An optional exact-match raster layer underneath</li>
+      </ul>
+      <div class="out">Exports SVG and PDF, both of which open in Illustrator (see note on .ai below)</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Layout</div>
+    <h2>The new app shell</h2>
+    <p class="muted">The spec's one long column of sliders goes away. Layers sit on the left, the canvas gets the middle, and the right-hand inspector is split into tabs that only show what applies. The timeline strip only appears in Motion mode.</p>
+  </div>
+  <div class="diagram-scroll">
+    <div class="shell" role="img" aria-label="Wireframe of the app layout">
+      <div class="z top">
+        <span class="ghost">☰</span><b>Gradient Lab</b><span>Untitled · 1920×1080</span>
+        <span class="seg"><i>Still</i><i class="on">Motion</i><i>Vector</i></span>
+        <span class="ghost">↶ ↷</span><span class="ghost">Shuffle</span>
+        <span class="btn-p">Export</span>
+      </div>
+      <div class="z"><b>Layers</b><span>Point list: swatch, name, eye. Drag to reorder.</span><span>— — —</span><b>Library</b><span>Saved gradients and built-ins</span></div>
+      <div class="z canvasz"><b>Canvas</b><span>Handles and grips for the selected point. Double-click to add a point.</span><span class="pill">− Fit +  75%</span><span class="size">16:9</span></div>
+      <div class="z"><div class="tabs"><i class="on">Point</i><i>Colour</i><i>Effects</i><i>Motion</i></div><span>Shape, blend, fill, transform. Box-only and polygon-only controls stay hidden unless that shape is picked.</span></div>
+      <div class="z" style="background:transparent;border-style:dashed"><span>Collapses in Immersive mode</span></div>
+      <div class="z timeline"><span class="mono">▶</span><div class="track"></div><span class="mono">00:12 / 01:10</span></div>
+      <div class="z" style="background:transparent;border-style:dashed"><span>Phone: inspector becomes a bottom sheet</span></div>
+    </div>
+  </div>
+  <div class="legend">
+    <div><b>Mode switch</b><span>Still / Motion / Vector. Keys 1, 2, 3.</span></div>
+    <div><b>Inspector tabs</b><span>Point · Colour · Effects, plus Motion or Vector depending on the mode. They replace the long slider column.</span></div>
+    <div><b>Sidebar toggle</b><span>Stays put while the sidebar opens and closes, and the logo joins it (app shell rule).</span></div>
+    <div><b>Workspaces</b><span>Studio, Immersive and Focus stay as they are. Tab still hides all the UI.</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">The rules</div>
+    <h2>How every screen will be built</h2>
+    <p class="muted">Each rule says what it means in this app. The grey tag shows which of your notes it comes from.</p>
+  </div>
+
+  <div class="group">
+    <h3>Colour</h3>
+    <div class="rule"><div class="what">UI colours are defined in OKLCH</div><div class="how">Greys get a slight cool tint. One accent colour, which you can change in Settings. Light and dark steps look evenly spaced.</div><div class="tag">design-rules #3</div></div>
+    <div class="rule"><div class="what">Gradients mix in a perceptual space</div><div class="how">Two-colour fills blend in OKLab in the shader, and the CSS uses <code>in oklch</code>. Blue to orange stays vivid in the middle instead of going grey.</div><div class="tag">design-rules #4 · spec §3 linear-light mixing</div></div>
+    <div class="rule"><div class="what">Borders are translucent</div><div class="how"><code>rgb(255 255 255 / .10)</code> in dark mode and <code>rgb(0 0 0 / .10)</code> in light mode. No fixed grey hex values.</div><div class="tag">design-rules #2</div></div>
+    <div class="rule"><div class="what">The canvas is the only loud thing</div><div class="how">The chrome stays neutral so it never competes with the gradient. The accent is used for the selection, the primary button and the timeline playhead, and nowhere else.</div><div class="tag">maydin brief: one accent</div></div>
+  </div>
+
+  <div class="group">
+    <h3>Shape &amp; corners</h3>
+    <div class="rule"><div class="what">Nested corners are concentric</div><div class="how">Inner radius = outer − border − padding. Panels are 16 px, padding 8, border 1, so inner items are 7 px. Once padding is more than half the outer radius, the inner radius stops at half.</div><div class="tag">nested-corners-math</div></div>
+    <div class="rule"><div class="what">Spacing and radii come from tokens</div><div class="how"><code>--r</code>, <code>--gap</code>, <code>--b</code>. Inner radii are calculated with <code>calc()</code>, never typed in by eye.</div><div class="tag">cheat-sheet #2, #3</div></div>
+    <div class="rule"><div class="what">No cards inside cards</div><div class="how">The inspector groups controls with space and thin dividers. A control never sits in a box that sits inside another box.</div><div class="tag">shot-timer lessons</div></div>
+  </div>
+
+  <div class="group">
+    <h3>Depth</h3>
+    <div class="rule"><div class="what">In dark mode, higher means lighter</div><div class="how">There are three surface steps: base, raised and popover. Shadows are only used in light mode, and only to make controls look pressable.</div><div class="tag">design-rules #8 · cheat-sheet #4</div></div>
+    <div class="rule"><div class="what">Controls you can press look raised</div><div class="how">Segmented controls and toggles get a lifted selected state, so they never rely on colour alone.</div><div class="tag">cheat-sheet #4</div></div>
+  </div>
+
+  <div class="group">
+    <h3>Type &amp; icons</h3>
+    <div class="rule"><div class="what">Geist for the interface, Geist Mono for numbers</div><div class="how">Slider values, sizes, seeds and timecode use tabular figures so they don't jump around while you drag.</div><div class="tag">my pick: you can change it</div></div>
+    <div class="rule"><div class="what">Icon stroke matches the label weight</div><div class="how">2 px strokes next to 600-weight labels and 1.5 px next to regular ones.</div><div class="tag">design-rules #5</div></div>
+  </div>
+
+  <div class="group">
+    <h3>Motion (interface)</h3>
+    <div class="rule"><div class="what">Short and quiet</div><div class="how">Most transitions are 200 ms ease-out. The selected tab glides like a folder. When an icon swaps (Play to Pause), the outgoing icon blurs as it fades.</div><div class="tag">design-rules #7 · cheat-sheet #8</div></div>
+    <div class="rule"><div class="what">Reduced motion is respected</div><div class="how">Interface animation turns off, and the canvas preview shows a single frame until you press play.</div><div class="tag">baseline</div></div>
+  </div>
+
+  <div class="group">
+    <h3>Controls &amp; behaviour</h3>
+    <div class="rule"><div class="what">Only show what applies</div><div class="how">Corner only for Box, Sides and Star only for Polygon, Colour B only with a two-colour fill. Motion controls only in Motion mode.</div><div class="tag">spec §7</div></div>
+    <div class="rule"><div class="what">One drag is one undo step</div><div class="how">Undo now has redo, <kbd>⇧⌘Z</kbd>. Every edit is saved automatically.</div><div class="tag">spec §4, §7</div></div>
+    <div class="rule"><div class="what">Hover shows exact values</div><div class="how">Sliders show their number, and you can drag the number itself to scrub. Hovering a handle on the canvas shows its name.</div><div class="tag">maydin brief: hover tooltips</div></div>
+    <div class="rule"><div class="what">Empty states point at the next step</div><div class="how">An empty Library says how to save your first gradient. A new document opens on a shuffled gradient, not a blank canvas.</div><div class="tag">shot-timer lessons</div></div>
+    <div class="rule"><div class="what">Loaded files are checked first</div><div class="how">Numbers are clamped, colours validated, and points, vertices and pins capped at 16, so a hand-edited preset can't break the app.</div><div class="tag">spec §6</div></div>
+  </div>
+
+  <div class="group">
+    <h3>Layout</h3>
+    <div class="rule"><div class="what">Full-height app uses <code>100dvh</code></div><div class="how">With <code>100vh</code> as a fallback, so the toolbar doesn't hide under Safari's chrome.</div><div class="tag">design-rules #9</div></div>
+    <div class="rule"><div class="what">Adapt the layout for small screens</div><div class="how">On a phone the inspector becomes a bottom sheet and the layers become a drawer. Handles grow to 44 px tap targets.</div><div class="tag">maydin brief · shot-timer lessons</div></div>
+    <div class="rule"><div class="what">Scrolling rows fade at the edges</div><div class="how">The Library strip and the preset rows use a mask fade, plus arrow buttons for mouse users.</div><div class="tag">design-rules #6 · cheat-sheet #7</div></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Tokens</div>
+    <h2>The starting palette</h2>
+    <p class="muted">These are the values this page uses, and the app would start from the same ones. Switch your system theme to see the light set.</p>
+  </div>
+  <div class="tok">
+    <div class="t"><div class="c" style="background:var(--s0)"></div><div class="n">--s0 base</div></div>
+    <div class="t"><div class="c" style="background:var(--s1)"></div><div class="n">--s1 raised</div></div>
+    <div class="t"><div class="c" style="background:var(--s2)"></div><div class="n">--s2 highest</div></div>
+    <div class="t"><div class="c" style="background:var(--fg)"></div><div class="n">--fg text</div></div>
+    <div class="t"><div class="c" style="background:var(--accent)"></div><div class="n">--accent<br>oklch(.74 .12 268)</div></div>
+    <div class="t"><div class="c" style="background:var(--warn)"></div><div class="n">--warn (toasts)</div></div>
+  </div>
+  <div class="corner">
+    <div class="demo bad"><div class="outer"><div class="inner">Same 16 px radius</div></div><div class="cap">Wrong: the inner corner bulges against the outer one.</div></div>
+    <div class="demo good"><div class="outer"><div class="inner">16 − 1 − 8 = 7 px</div></div><div class="cap">Right: the curves share a centre. This is how every panel will be built.</div></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Motion mode</div>
+    <h2>LED backgrounds</h2>
+    <p class="muted">Your example is a 70-second grainy loop. Warm orange and magenta drift over deep purple, so slowly that you notice the change rather than see things move. Motion mode is built to make exactly that kind of loop.</p>
+  </div>
+  <div class="tbl-scroll"><table>
+    <tr><th>Control</th><th>What it does</th><th>Default</th></tr>
+    <tr><td class="k">Loop length</td><td>How long one full cycle takes. Every movement is timed so the loop is seamless.</td><td>60 s (10 s – 5 min)</td></tr>
+    <tr><td class="k">Drift</td><td>How far each point wanders around its home position. It can be set per point.</td><td>0.08 of the canvas</td></tr>
+    <tr><td class="k">Pulse</td><td>Points slowly grow and shrink.</td><td>±6 %</td></tr>
+    <tr><td class="k">Hue cycle</td><td>Colours slowly shift around the harmony wheel.</td><td>Off</td></tr>
+    <tr><td class="k">Grain</td><td>Moving, which looks like real film, or still, which compresses better.</td><td>Moving, 24 fps</td></tr>
+    <tr><td class="k">Frame rate</td><td>24, 25, 30, 50 or 60, to match your playback system.</td><td>30</td></tr>
+    <tr><td class="k">Canvas</td><td>Presets: 1920×1080, 3840×2160, 1080×1920, plus a custom LED pixel map (e.g. 3840×1080 for a wide wall).</td><td>1920×1080</td></tr>
+    <tr><td class="k">Black floor</td><td>Lifts the deepest shadows a little, so dark gradients don't break into blocks on LED panels.</td><td>On, 2 %</td></tr>
+  </table></div>
+  <p class="muted">Export runs in the browser. MP4 (H.264) uses WebCodecs, which works in Chrome and Safari. WebM is the fallback. A PNG sequence is there for Resolve if you want ProRes, because browsers can't write ProRes. The renderer always draws at full size, so playback speed on your Mac doesn't affect quality.</p>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Vector mode</div>
+    <h2>Getting it into Illustrator</h2>
+    <p class="muted">A web app can't open Illustrator directly or write a native .ai file. What it can do is export an SVG or PDF that Illustrator opens with every layer editable. In practice that gets you the same thing.</p>
+  </div>
+  <div class="tbl-scroll"><table>
+    <tr><th>Option</th><th>What you get in Illustrator</th><th>Matches the canvas?</th></tr>
+    <tr><td class="k">Editable layers</td><td>One named layer per colour point. Shapes are real paths with radial or linear gradient fills and a Gaussian blur effect.</td><td>Close. The soft mesh blend becomes overlapping blurred shapes.</td></tr>
+    <tr><td class="k">Exact + editable</td><td>A locked full-resolution image at the bottom, with the editable shape layers above it (hidden).</td><td>Exact</td></tr>
+    <tr><td class="k">Outlines only</td><td>Just the shape paths and custom polygons, for cutting or reuse.</td><td>Shapes only</td></tr>
+  </table></div>
+  <p class="muted">Grain, glow and warp have no true vector version. In Vector mode they're either flattened into the image layer or left out, and a note tells you which.</p>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Keyboard</div>
+    <h2>Shortcuts</h2>
+  </div>
+  <div class="tbl-scroll"><table>
+    <tr><th>Key</th><th>Action</th><th>Change from today</th></tr>
+    <tr><td class="k"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Still / Motion / Vector</td><td>New</td></tr>
+    <tr><td class="k"><kbd>Space</kbd></td><td>Play / pause in Motion; shuffle in Still</td><td>Changed (see below)</td></tr>
+    <tr><td class="k"><kbd>R</kbd></td><td>Shuffle (every mode)</td><td>New</td></tr>
+    <tr><td class="k"><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td><td>Undo / redo</td><td>Redo is new</td></tr>
+    <tr><td class="k"><kbd>E</kbd></td><td>Export</td><td>Same</td></tr>
+    <tr><td class="k"><kbd>Tab</kbd> · <kbd>Esc</kbd></td><td>Focus mode · close or cancel</td><td>Same</td></tr>
+    <tr><td class="k"><kbd>⌫</kbd></td><td>Delete point, or the last vertex while drawing</td><td>Same</td></tr>
+    <tr><td class="k">Double-click</td><td>Add a point</td><td>Same</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Your call</div>
+    <h2>Decisions before we build</h2>
+    <p class="muted">These are the places where your notes and the spec pull in different directions, plus what I need to know about the LED wall.</p>
+  </div>
+  <div class="decisions">
+    <div class="dec"><div class="q">Point colours: keep HSL or move to OKLCH?</div><div class="rec">The spec stores colours as HSL, but your rules say OKLCH. <b>My recommendation: OKLCH.</b> Colour pickers will feel more even. The catch is that old seeds and presets will come out slightly different from today's build.</div></div>
+    <div class="dec"><div class="q">Space bar: shuffle or play?</div><div class="rec">Every video tool uses Space for play/pause. <b>My recommendation: Space plays in Motion, R shuffles everywhere,</b> and Space still shuffles in Still mode.</div></div>
+    <div class="dec"><div class="q">What is the LED wall's pixel size, and what plays the video?</div><div class="rec">The resolution of the processor or wall (e.g. 3840×1080), plus the playback software (ProPresenter, Resolume or something else). That decides the size preset, frame rate and codec I set as defaults.</div></div>
+    <div class="dec"><div class="q">Name and home</div><div class="rec">Keep the name "Gradient Lab"? <b>My recommendation:</b> build it as one standalone HTML file in <code>Claude/Apps/gradient-lab/</code>, the same way the original was self-contained.</div></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Before it ships</div>
+    <h2>Checklist</h2>
+  </div>
+  <ul class="check">
+    <li>Every nested radius uses outer − border − padding</li>
+    <li>No hard-coded grey borders</li>
+    <li>Colours and gradients use OKLCH/OKLab</li>
+    <li>Dark depth comes from surface steps, not shadows</li>
+    <li>Inspector shows only controls that apply</li>
+    <li>The first and last frames of each Motion loop match</li>
+    <li>4K export works at full size</li>
+    <li>SVG opens in Illustrator with named layers</li>
+    <li>Undo and redo cover every drag</li>
+    <li>Reduced motion and keyboard focus work</li>
+    <li>The phone layout uses a bottom sheet and 44 px handles</li>
+    <li>Bad preset files can't crash the app</li>
+  </ul>
+</section>
+
+</div>
+
+<script>
+(() => {
+  const cv = document.getElementById('hero');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, LOOP = 20;
+  const pts = [
+    { x: .28, y: .32, r: .62, c: [238, 132, 52], ax: .10, ay: .08, ph: 0 },
+    { x: .70, y: .30, r: .55, c: [214, 84, 92], ax: .08, ay: .10, ph: 1.7 },
+    { x: .55, y: .80, r: .70, c: [96, 34, 104], ax: .12, ay: .06, ph: 3.1 },
+    { x: .12, y: .85, r: .50, c: [188, 112, 150], ax: .07, ay: .07, ph: 4.4 },
+    { x: .92, y: .78, r: .45, c: [40, 14, 52], ax: .05, ay: .09, ph: 2.3 }
+  ];
+  // grain tile
+  const g = document.createElement('canvas'); g.width = g.height = 256;
+  const gx = g.getContext('2d'); const id = gx.createImageData(256, 256);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i+1] = id.data[i+2] = v; id.data[i+3] = 255; }
+  gx.putImageData(id, 0, 0);
+  const pat = ctx.createPattern(g, 'repeat');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing = !reduce, t0 = performance.now(), held = 0;
+  const clock = document.getElementById('clock'), pp = document.getElementById('pp');
+  const fmt = s => '00:' + String(Math.floor(s)).padStart(2, '0');
+  function draw(sec) {
+    const a = (sec / LOOP) * Math.PI * 2;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#0d0612'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'screen';
+    for (const p of pts) {
+      const x = (p.x + p.ax * Math.cos(a + p.ph)) * W;
+      const y = (p.y + p.ay * Math.sin(a * 1 + p.ph * 1.3)) * H;
+      const r = p.r * H * (1 + .06 * Math.sin(a + p.ph * 2)) * 1.4;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const [R, G, B] = p.c;
+      gr.addColorStop(0, `rgba(${R},${G},${B},.95)`);
+      gr.addColorStop(.45, `rgba(${R},${G},${B},.45)`);
+      gr.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
+    // vignette
+    ctx.globalCompositeOperation = 'multiply';
+    const v = ctx.createRadialGradient(W/2, H/2, H*.3, W/2, H/2, W*.65);
+    v.addColorStop(0, 'rgb(255,255,255)'); v.addColorStop(1, 'rgb(120,110,130)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    // grain
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .16;
+    ctx.save(); ctx.translate((Math.random() * 256) | 0, (Math.random() * 256) | 0);
+    ctx.fillStyle = pat; ctx.fillRect(-256, -256, W + 512, H + 512); ctx.restore();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    clock.textContent = fmt(sec) + ' / ' + fmt(LOOP);
+  }
+  let last = 0;
+  function tick(now) {
+    if (playing) {
+      const sec = (((now - t0) / 1000) + held) % LOOP;
+      if (now - last > 40) { draw(sec); last = now; } // ~24 fps, like film
+      requestAnimationFrame(tick);
+    }
+  }
+  function setLabel() { pp.textContent = playing ? 'Pause' : 'Play'; pp.setAttribute('aria-label', playing ? 'Pause preview' : 'Play preview'); }
+  pp.addEventListener('click', () => {
+    if (playing) { held = (held + (performance.now() - t0) / 1000) % LOOP; playing = false; }
+    else { t0 = performance.now(); playing = true; requestAnimationFrame(tick); }
+    setLabel();
+  });
+  draw(6); setLabel();
+  if (playing) requestAnimationFrame(tick);
+})();
+</script>
