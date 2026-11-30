@@ -8,6 +8,13 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.12.2 · 2026-11-30
+
+- **Pen mode:**
+  - Dragging on the canvas no longer pans it; the Hand tool and the middle mouse button still do.
+  - Drag any corner you've placed to move it.
+  - Once there are three corners, the first one is outlined, and clicking it closes the shape (Enter still works).
+
 ## 1.12.1 · 2026-11-30
 
 - **Project menu:** each project on the main menu has a ⋯ menu in place of the trash button.

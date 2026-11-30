@@ -679,7 +679,7 @@ const GLAPP = (() => {
     if (p && ui.drawing && ui.drawing.id === p.id) {
       const vs = p.custom.verts.map(v => fromLocal(p, v[0], v[1]));
       if (vs.length) s += `<path class="ov-outline" d="${pathOf(vs, false)}"/>`;
-      vs.forEach((v, k) => { s += `<circle class="ov-vert" cx="${v[0]}" cy="${v[1]}" r="${k === 0 ? 7 : 5}"/>`; });
+      vs.forEach((v, k) => { s += `<circle class="ov-vert${k === 0 && vs.length >= 3 ? ' closer' : ''}" data-h="vert" data-k="${k}" cx="${v[0]}" cy="${v[1]}" r="${k === 0 ? 7 : 6}"><title>${k === 0 && vs.length >= 3 ? 'Drag to move · click to close the shape' : 'Drag to move'}</title></circle>`; });
       const c = fromLocal(p, 0, 0); s += `<circle cx="${c[0]}" cy="${c[1]}" r="3" fill="#fff" opacity=".6"/>`;
       overlay.innerHTML = s; return;
     }
@@ -853,7 +853,7 @@ const GLAPP = (() => {
       } else drag = { type, k: +hEl.dataset.k };
       e.preventDefault(); return;
     }
-    drag = { type: 'pan', x0: e.clientX, y0: e.clientY, px: ui.panX, py: ui.panY, moved: false, X, Y };
+    drag = { type: 'pan', x0: e.clientX, y0: e.clientY, px: ui.panX, py: ui.panY, moved: false, X, Y, noPan: !!ui.drawing };
   });
   stage.addEventListener('pointermove', e => {
     if (!drag) return;
@@ -862,7 +862,9 @@ const GLAPP = (() => {
       case 'pan': {
         const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
         if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-        drag.moved = true; stage.classList.add('panning');
+        drag.moved = true;
+        if (drag.noPan) return;
+        stage.classList.add('panning');
         ui.panX = drag.px + dx; ui.panY = drag.py + dy; layoutBoard(); return;
       }
       case 'pt': p.x = (X - drag.ox) / ui.bw; p.y = (Y - drag.oy) / ui.bh; break;
@@ -911,7 +913,7 @@ const GLAPP = (() => {
         else if (drag.g === 'f') { const r = clamp(-ax / (p.sx * ui.bh), .02, .98); p.falloff = clamp(Math.log(.5) / Math.log(1 - r), .2, 8); }
         break;
       }
-      case 'vert': { const q = toLocal(p, X, Y); p.custom.verts[drag.k] = [clamp(q[0], -1.5, 1.5), clamp(q[1], -1.5, 1.5)]; break; }
+      case 'vert': { drag.moved = true; const q = toLocal(p, X, Y); p.custom.verts[drag.k] = [clamp(q[0], -1.5, 1.5), clamp(q[1], -1.5, 1.5)]; break; }
       case 'gpt': { const N = doc.warp.gridLines, i = drag.k % N, j = Math.floor(drag.k / N), g = doc.warp.gridPoints[drag.k]; g.dx = clamp(X / ui.bw - i / (N - 1), -.5, .5); g.dy = clamp(Y / ui.bh - j / (N - 1), -.5, .5); break; }
       case 'pin': { const pn = doc.warp.pins[drag.k]; pn.dx = clamp(X / ui.bw - pn.ox, -1, 1); pn.dy = clamp(Y / ui.bh - pn.oy, -1, 1); break; }
     }
@@ -928,6 +930,12 @@ const GLAPP = (() => {
       changed(true); commit(); return;
     }
     if (d.type === 'gbox') { changed(true); commit(); return; }
+    // drawing: a click on the first corner closes the shape; dragging a corner just moves it
+    if (d.type === 'vert' && ui.drawing) {
+      const p = selPt();
+      if (!d.moved && d.k === 0 && p && p.custom.verts.length >= 3) { finishDraw(); return; }
+      updateModebar(); changed(); return;
+    }
     if (d.type === 'pan') {
       if (d.moved) return;
       if (!ui.drawing && !doc.warp.on && !ui.gizmoOff && selPt()) { ui.gizmoOff = true; overlay.classList.add('gz-off'); }

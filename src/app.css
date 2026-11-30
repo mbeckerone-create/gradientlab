@@ -814,3 +814,8 @@ body.resizing-v #layerList { transition: none; }
 .btn.danger-solid { background: var(--danger); color: #fff; border-color: transparent; }
 .btn.danger-solid:hover { filter: brightness(1.08); }
 .btn.danger-solid:disabled { opacity: .45; filter: none; }
+
+/* pen mode: corners can be dragged; the first corner closes the shape */
+.ov-vert[data-h] { cursor: move; }
+.ov-vert.closer { cursor: pointer; stroke: var(--accent); stroke-width: 2.5; }
+.stage:has(#modebar:not([hidden])) #overlay { cursor: crosshair; }
