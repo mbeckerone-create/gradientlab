@@ -16,7 +16,7 @@
     <button id="btnSide" class="btn ghost icon-btn" title="Show or hide layers" aria-label="Show or hide layers"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
     <div class="brand" title="Gradient Lab v__GL_VERSION__"><span class="logo"></span><span class="txt-label">Gradient Lab</span></div>
     <input id="docName" class="doc-name" value="Untitled" aria-label="Document name" spellcheck="false">
-    <button id="btnCanvas" class="chip-btn mono hide-narrow" title="Canvas size and backdrop">1920 × 1080</button>
+    <button id="btnCanvas" class="chip-btn proj-btn" title="Project settings: canvas size, seed, palette" aria-haspopup="dialog"><span class="mono lbl-size">1920 × 1080</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="spacer"></div>
     <div class="seg modeseg" id="modeSeg" role="group" aria-label="Mode">
       <span class="thumb"></span>
@@ -47,18 +47,6 @@
           <button class="btn sm" data-arrange="scatter" title="Place the points at random">Scatter</button>
           <button class="btn sm" data-arrange="bloom" title="Grow the points out from the centre">Bloom</button>
         </div>
-      </div>
-      <div class="psec">
-        <div class="sec-title">Canvas</div>
-        <div class="colrow"><span class="swatch" id="bgSwatch"><input type="color" id="bgColor" aria-label="Backdrop colour"></span><input id="bgHex" class="txt mono" spellcheck="false" aria-label="Backdrop hex"></div>
-        <label class="check"><span class="switch"><input type="checkbox" id="transp"><span></span></span>Transparent backdrop (PNG, SVG)</label>
-        <label class="check" id="darkRow" title="Deep backdrop and softer highlights, for LED walls"><span class="switch"><input type="checkbox" id="darkStage"><span></span></span>Dark stage (palette backdrop for LED)</label>
-        <button id="btnCanvas2" class="btn sm mono">1920 × 1080</button>
-      </div>
-      <div class="psec">
-        <div class="sec-title">Seed</div>
-        <div class="row"><input id="seedInput" class="txt mono" inputmode="numeric" aria-label="Seed"><button id="btnApplySeed" class="btn sm" style="flex:none">Apply</button></div>
-        <div class="hint">Shuffle picks a new seed. It changes points and colours, never your effects.</div>
       </div>
     </div>
   </aside>

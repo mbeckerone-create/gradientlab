@@ -29,22 +29,29 @@ const GL_PAL = (() => {
     return a.length >= 2 ? unwrap(a) : null;
   }
   const cr = (p0, p1, p2, p3, f) => .5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
-  function sample(anchors, t) {
+  // one channel ('l' | 'c' | 'h', hue unwrapped) at position t; linear = straight lines between keyframes
+  function channel(anchors, key, t, linear) {
     const n = anchors.length;
-    if (n === 1) return { L: anchors[0].l, C: anchors[0].c, H: M.wrapHue(anchors[0].h) };
+    if (n === 1) return anchors[0][key];
     t = clamp(t, 0, 1);
     const x = t * (n - 1), i = Math.min(n - 2, Math.floor(x)), f = x - i;
-    const P = k => anchors[clamp(k, 0, n - 1)];
-    const g = key => cr(P(i - 1)[key], P(i)[key], P(i + 1)[key], P(i + 2)[key], f);
-    return { L: clamp(g('l'), 0, 1), C: clamp(g('c'), 0, .4), H: M.wrapHue(g('h')) };
+    const P = k => anchors[clamp(k, 0, n - 1)][key];
+    return linear ? P(i) + (P(i + 1) - P(i)) * f : cr(P(i - 1), P(i), P(i + 1), P(i + 2), f);
+  }
+  function sample(anchors, t, linear) {
+    return { L: clamp(channel(anchors, 'l', t, linear), 0, 1), C: clamp(channel(anchors, 'c', t, linear), 0, .4), H: M.wrapHue(channel(anchors, 'h', t, linear)) };
   }
   // 0→1→0 triangle, so a looping position bounces along the strip without a jump
   const bounce = x => 1 - Math.abs(((x % 2) + 2) % 2 - 1);
-  function css(anchors, angle = 90, steps = 14) {
-    const stops = Array.from({ length: steps }, (_, i) => { const t = i / (steps - 1), s = sample(anchors, t); return `${M.cssLch(s.L, s.C, s.H)} ${(t * 100).toFixed(1)}%`; });
+  function css(anchors, angle = 90, steps = 14, linear) {
+    const stops = Array.from({ length: steps }, (_, i) => { const t = i / (steps - 1), s = sample(anchors, t, linear); return `${M.cssLch(s.L, s.C, s.H)} ${(t * 100).toFixed(1)}%`; });
     return `linear-gradient(${angle}deg in oklch, ${stops.join(', ')})`;
   }
+  // n evenly spaced hex colours along the palette
+  const steps = (anchors, n, linear) => Array.from({ length: n }, (_, i) => { const s = sample(anchors, n > 1 ? i / (n - 1) : 0, linear); return M.lchToHex(s.L, s.C, s.H); });
+  // resample to a new keyframe count, keeping the curve's shape
+  const resample = (anchors, n, linear) => Array.from({ length: n }, (_, i) => { const t = n > 1 ? i / (n - 1) : 0; return { l: channel(anchors, 'l', t, linear), c: Math.max(0, channel(anchors, 'c', t, linear)), h: channel(anchors, 'h', t, linear) }; });
   const cssHexes = (hexes, angle = 90) => `linear-gradient(${angle}deg in oklch, ${hexes.join(', ')})`;
   function darkest(anchors) { return anchors.reduce((a, b) => (b.l < a.l ? b : a)); }
-  return { fromHexes, norm, sample, bounce, css, cssHexes, darkest, unwrap };
+  return { fromHexes, norm, sample, channel, bounce, css, cssHexes, darkest, unwrap, steps, resample };
 })();

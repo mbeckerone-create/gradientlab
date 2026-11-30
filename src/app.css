@@ -117,6 +117,14 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .layer.sel { background: var(--accent-soft); border-color: color-mix(in oklch, var(--accent) 40%, transparent); }
 .layer.off .lname, .layer.off .lsw { opacity: .4; }
 .layer.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.canvas-layer { cursor: default; margin-top: 4px; border-top: var(--b) dashed var(--line2); border-radius: 0 0 var(--r-ctl) var(--r-ctl); }
+.canvas-layer:hover { background: transparent; }
+.canvas-layer .lsw { position: relative; overflow: hidden; cursor: pointer; }
+.canvas-layer .lsw input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.canvas-layer .lname { font-weight: 500; flex: 1 0 auto; }
+.canvas-layer .lnum { display: none; }
+.canvas-layer { gap: 6px; padding-left: 4px; }
+.lsw.checker { background: conic-gradient(#8888 25%, #fff3 0 50%, #8888 0 75%, #fff3 0) 0 0 / 10px 10px; }
 .lnum { width: 16px; font-size: 11px; color: var(--fg3); text-align: center; }
 .lsw { width: 22px; height: 22px; border-radius: 6px; box-shadow: 0 0 0 1px var(--line2) inset; flex: none; }
 .lname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -294,6 +302,42 @@ input[type=range].rng.custom-track { --track: var(--ct); }
 .pop .psec { padding: 8px; gap: 8px; }
 .pop .psec + .psec { border-top: var(--b) solid var(--line); }
 .pop .btn, .pop .sel-ctl, .pop .txt { border-radius: var(--r-pop-in); }
+/* project settings menu */
+.proj-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 10px; }
+.proj-btn svg.i { width: 14px; height: 14px; color: var(--fg3); }
+.pop.pop-project { width: 300px; }
+.proj-head { font-weight: 600; font-size: 14px; }
+.proj-pal { display: flex; flex-direction: column; }
+.proj-pal b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj-strip { height: 28px; border-radius: var(--r-pop-in); box-shadow: 0 0 0 1px var(--line2) inset; }
+.proj-kbd { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--fg3); border: var(--b) solid var(--line2); border-radius: 4px; padding: 0 5px; }
+.pop .btn .proj-kbd { margin-left: 8px; }
+
+/* palette maker */
+.mk-prev { height: 64px; border-radius: var(--r-ctl); box-shadow: 0 0 0 1px var(--line2) inset; }
+.mk-row { display: flex; align-items: center; gap: 8px; }
+.mk-row .seg { flex: 1; }
+.mk-swatches { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.mk-sw { flex: 1; min-width: 0; height: 30px; border-radius: 7px; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--line2) inset; padding: 0; }
+.mk-sw.sel { border-color: var(--fg); }
+.mk-count { display: flex; align-items: center; gap: 2px; border: var(--b) solid var(--line); border-radius: var(--r-ctl); padding: 1px; background: var(--s1); }
+.mk-count .icon-btn { width: 26px; height: 26px; }
+.mk-count .mono { min-width: 16px; text-align: center; font-size: 12.5px; }
+.mk-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 3px; }
+.mk-step { height: 30px; border: 0; border-radius: 6px; font: 500 10px var(--mono); letter-spacing: .02em; padding: 0; text-transform: lowercase; }
+.mk-step:hover { outline: 2px solid var(--fg); outline-offset: -2px; }
+.mk-pair { display: flex; align-items: flex-end; gap: 10px; }
+.mk-pair .ctl { flex: 1; min-width: 0; }
+.mk-lock { flex: none; color: var(--fg3); }
+.mk-lock.on { color: var(--accent); background: var(--accent-soft); }
+.mk-curve { width: 100%; height: auto; display: block; touch-action: none; }
+.mk-curve .mk-bg { fill: var(--s1); stroke: var(--line); }
+.mk-curve .mk-line { fill: none; stroke: var(--fg); stroke-width: 1.5; opacity: .8; }
+.mk-curve .mk-node { stroke: var(--s2); stroke-width: 2; cursor: ns-resize; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
+.mk-curve .mk-node.sel { stroke: var(--fg); }
+.mk-curve .mk-ax { font: 9.5px var(--mono); fill: var(--fg3); }
+.pal-del { right: auto; left: 4px; font-size: 17px; line-height: 1; }
+
 /* layer ⋯ menu: pop r 14 / border 1 / pad 6 → items 7 */
 .lmore { opacity: 0; }
 .layer:hover .lmore, .layer.sel .lmore, .lmore:focus-visible { opacity: 1; }

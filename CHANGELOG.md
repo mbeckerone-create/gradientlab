@@ -8,6 +8,18 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.4.0 · 2026-11-29
+
+- New Palette tab: a palette maker in the style of Grabient's editor.
+  - Lightness, chroma and hue curves with draggable keyframes.
+  - Lightness start and end, overall chroma, and hue with travel, each with a lock that Random respects.
+  - A keyframe count from 2 to 8, Smooth or Linear curves, and Reverse.
+  - Hex steps you can copy, Copy CSS, and Save to My palettes. The mesh updates as you edit.
+- Palettes browser gains a Mine tab for palettes you've saved, with delete and favourites.
+- Canvas is now the bottom row of the layer list. It can't be moved or deleted, and its eye makes the backdrop transparent. This replaces the Transparent backdrop toggle. Canvas size lives in the top bar, which now shows on phones too.
+- The canvas size button in the top bar opens a new Project settings menu with three sections: Canvas size, Seed (Apply and Shuffle), and the active Palette (Browse and Edit). The Seed section left the left panel.
+- The left panel's Backdrop section is gone. Set the backdrop colour from the Canvas layer's swatch. Dark stage moved back to the Colour tab's Palette section, where it applies.
+
 ## 1.3.0 · 2026-11-29
 
 - Vignette moved from the Colour tab to the Effects tab.

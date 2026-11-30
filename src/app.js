@@ -107,7 +107,7 @@ const GLAPP = (() => {
       adj: { h: 0, s: 1, l: 0 },
       harmony: { on: false, mode: 'analogous', base: .58, spread: .08, lock: true, mood: 'none' },
       colorMode: 'free',
-      palette: { name: 'Dusk ember', source: 'Gradient Lab', angle: 135, anchors: DEFAULT_ANCHORS.map(a => Object.assign({}, a)), flow: 0, dark: true, offB: .22 },
+      palette: { name: 'Dusk ember', source: 'Gradient Lab', angle: 135, anchors: DEFAULT_ANCHORS.map(a => Object.assign({}, a)), flow: 0, dark: true, offB: .22, interp: 'smooth' },
       motion: { loop: 60, fps: 30, drift: .08, pulse: .06, sway: 4, hueSwing: 0, hueCycle: false, grainMove: true, grainFps: 24, floor: .02 }
     };
   }
@@ -159,7 +159,7 @@ const GLAPP = (() => {
     const pl = d.palette || {};
     o.palette = { name: typeof pl.name === 'string' ? pl.name.slice(0, 80) : D.palette.name, source: typeof pl.source === 'string' ? pl.source.slice(0, 40) : D.palette.source,
       angle: pl.angle === null ? null : num(pl.angle, -720, 720, 135), anchors: GL_PAL.norm(pl.anchors) || D.palette.anchors,
-      flow: Math.round(num(pl.flow, 0, 4, 0)), dark: bool(pl.dark, true), offB: num(pl.offB, -1, 1, .22) };
+      flow: Math.round(num(pl.flow, 0, 4, 0)), dark: bool(pl.dark, true), offB: num(pl.offB, -1, 1, .22), interp: pl.interp === 'linear' ? 'linear' : 'smooth' };
     const m = d.motion || {};
     o.motion = { loop: Math.round(num(m.loop, 2, 600, 60)), fps: [24, 25, 30, 50, 60].includes(+m.fps) ? +m.fps : 30, drift: num(m.drift, 0, .5, .08), pulse: num(m.pulse, 0, .5, .06), sway: num(m.sway, 0, 90, 4), hueSwing: num(m.hueSwing, 0, 180, 0), hueCycle: bool(m.hueCycle, false), grainMove: bool(m.grainMove, true), grainFps: [6, 12, 24, 30, 60].includes(+m.grainFps) ? +m.grainFps : 24, floor: num(m.floor, 0, .15, .02) };
     o.points = (Array.isArray(d.points) ? d.points : []).slice(0, 16).map((p, i) => normPoint(p, i, num));
@@ -222,7 +222,7 @@ const GLAPP = (() => {
   /* ── Palette (Grabient-style keyframes) ── */
   const mirror01 = x => GL_PAL.bounce(x);
   function palSample(d, t) {
-    const s = GL_PAL.sample(d.palette.anchors, t);
+    const s = GL_PAL.sample(d.palette.anchors, t, d.palette.interp === 'linear');
     if (d.palette.dark && s.L > .58) s.L = .58 + (s.L - .58) * .35; // Dark stage: tame highlights for LED walls
     return s;
   }
@@ -828,8 +828,8 @@ const GLAPP = (() => {
   }
 
   /* ── Inspector ── */
-  const TABS = { still: ['point', 'colour', 'effects'], motion: ['point', 'colour', 'effects', 'motion'], vector: ['point', 'colour', 'effects', 'vector'] };
-  const TAB_NAMES = { point: 'Point', colour: 'Colour', effects: 'Effects', motion: 'Motion', vector: 'Vector' };
+  const TABS = { still: ['point', 'colour', 'palette', 'effects'], motion: ['point', 'colour', 'palette', 'effects', 'motion'], vector: ['point', 'colour', 'palette', 'effects', 'vector'] };
+  const TAB_NAMES = { point: 'Point', colour: 'Colour', palette: 'Palette', effects: 'Effects', motion: 'Motion', vector: 'Vector' };
   function buildTabs() {
     const tabs = $('#tabs'); tabs.innerHTML = ''; tabs.append(h('span', { class: 'thumb' }));
     if (!TABS[ui.mode].includes(ui.tab)) ui.tab = ui.mode === 'motion' ? 'motion' : ui.mode === 'vector' ? 'vector' : 'point';
@@ -839,7 +839,7 @@ const GLAPP = (() => {
   function buildInspector() {
     live = []; lastStructKey = structKey();
     const insp = $('#insp'), st = insp.scrollTop; insp.innerHTML = '';
-    const fn = { point: inspPoint, colour: inspColour, effects: inspEffects, motion: inspMotion, vector: inspVector }[ui.tab] || inspPoint;
+    const fn = { point: inspPoint, colour: inspColour, palette: inspMaker, effects: inspEffects, motion: inspMotion, vector: inspVector }[ui.tab] || inspPoint;
     insp.append(...fn().filter(Boolean)); insp.scrollTop = st;
   }
   const noPoint = () => sec(null, h('div', { class: 'empty' }, 'No point selected. Click a numbered handle on the canvas, or double-click the canvas to add a point.'));
@@ -920,7 +920,7 @@ const GLAPP = (() => {
   function pointColourSec(p) {
     const body = [seg({ label: 'Fill', options: [[0, 'Solid'], [1, 'Linear'], [2, 'Radial']], get: () => p.fill, set: v => p.fill = +v })];
     if (doc.colorMode === 'palette') {
-      body.push(slider({ label: 'Place on palette', min: 0, max: 1, step: .005, fmt: v => Math.round(v * 100) + '%', get: () => p.pt, set: v => { p.pt = v; applyPalette(doc); }, track: () => GL_PAL.css(doc.palette.anchors, 90) }));
+      body.push(slider({ label: 'Place on palette', min: 0, max: 1, step: .005, fmt: v => Math.round(v * 100) + '%', get: () => p.pt, set: v => { p.pt = v; applyPalette(doc); }, track: () => GL_PAL.css(doc.palette.anchors, 90, 14, doc.palette.interp === 'linear') }));
       if (p.fill) body.push(slider({ label: 'Colour B offset (all points)', min: -1, max: 1, step: .01, fmt: v => (v >= 0 ? '+' : '') + Math.round(v * 100) + '%', get: () => doc.palette.offB, set: v => { doc.palette.offB = v; applyPalette(doc); } }));
     } else {
       body.push(colorCtl({ label: p.fill ? 'Colour A' : 'Colour', get: () => ({ L: p.L, C: p.C, H: p.H }), set: c => setPointColor(p, c, 'A') }));
@@ -1017,7 +1017,7 @@ const GLAPP = (() => {
     const bar = h('div', { class: 'pbar' }), kfs = h('div', { class: 'pkfs' }), pms = h('div', { class: 'ppts' });
     const strip = h('div', { class: 'pstrip' }, kfs, bar, pms);
     const draw = () => {
-      bar.style.background = GL_PAL.css(P.anchors, 90, 24);
+      bar.style.background = GL_PAL.css(P.anchors, 90, 24, P.interp === 'linear');
       kfs.innerHTML = '';
       P.anchors.forEach((a, i) => kfs.append(h('button', { class: 'pkf' + (i === ui.kf ? ' sel' : ''), style: `left:${i / (P.anchors.length - 1) * 100}%;background:${M.lchToHex(a.l, a.c, M.wrapHue(a.h))}`, 'aria-label': 'Edit keyframe ' + (i + 1), title: 'Keyframe ' + (i + 1), onclick: () => { ui.kf = i; buildInspector(); } })));
       pms.innerHTML = '';
@@ -1048,8 +1048,9 @@ const GLAPP = (() => {
     return [
       sec('Palette',
         h('div', { class: 'pal-head' }, h('div', { class: 'pal-title' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'hint' }, P.source)), h('button', { class: 'btn sm primary', onclick: () => openPalettes() }, 'Browse…')),
-        strip, h('div', { class: 'hint' }, 'Click a keyframe above the strip to edit it. Drag the numbered markers below it to move points along the palette. Arrange points and Dark stage are in the left panel.'),
-        kfCtl, tools)
+        strip, h('div', { class: 'hint' }, 'Click a keyframe above the strip to edit it. Drag the numbered markers below it to move points along the palette. Arrange points is in the left panel.'),
+        kfCtl, tools,
+        toggle({ label: 'Dark stage: deep backdrop and softer highlights, for LED walls', get: () => P.dark, set: v => { P.dark = v; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); } }))
     ];
   }
   // Arrange points (left panel). In Palette mode the layout is rebuilt around the palette;
@@ -1067,6 +1068,145 @@ const GLAPP = (() => {
     if (!selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
     refreshLeft(); changed(true); commit();
     toast({ flow: 'Points lined up along the palette angle.', scatter: 'Points scattered.', bloom: 'Points grown from the centre.' }[kind]);
+  }
+
+  /* ── Palette maker (Palette tab) ──
+     Edits doc.palette.anchors directly, like Grabient's editor: three curves (lightness,
+     chroma, hue) over the keyframes, plus range controls, locks and Random. */
+  let mySession = [];
+  const getMine = () => { const v = store.get('gradientlab.mypalettes.v1'); return Array.isArray(v) ? v : mySession; };
+  const setMine = list => { mySession = list; store.set('gradientlab.mypalettes.v1', list); };
+  const LOCKS = { l: false, c: false, h: false };
+  let makerSteps = 9;
+  const isLin = () => doc.palette.interp === 'linear';
+  function copyText(text, msg) {
+    try {
+      navigator.clipboard.writeText(text).then(() => toast(msg), () => toast('Could not copy: the browser blocked the clipboard.', 'warn'));
+    } catch { toast('Could not copy: the browser blocked the clipboard.', 'warn'); }
+  }
+  // first edit here switches the colour source to Palette, so the mesh follows the maker
+  function makerEdit() {
+    if (doc.colorMode !== 'palette') { doc.colorMode = 'palette'; doc.harmony.on = false; refreshLeft(); toast('Colour source switched to Palette, so the mesh uses this palette.'); }
+    if (doc.palette.source !== 'Palette maker') doc.palette.source = 'Palette maker';
+    applyPalette(doc);
+  }
+  // keep each keyframe's offset from the straight start→end line when the range changes
+  function reline(key, a0, a1, lo, hi) {
+    const A = doc.palette.anchors, n = A.length, o0 = A[0][key], o1 = A[n - 1][key];
+    A.forEach((x, i) => { const t = n > 1 ? i / (n - 1) : 0; x[key] = clamp(a0 + (a1 - a0) * t + (x[key] - (o0 + (o1 - o0) * t)), lo, hi); });
+  }
+  const avgC = () => doc.palette.anchors.reduce((s, a) => s + a.c, 0) / doc.palette.anchors.length;
+  function randomPalette() {
+    const A = doc.palette.anchors, n = A.length, R = (a, b) => a + (b - a) * Math.random();
+    const lo = R(.12, .38), hi = R(.58, .92), down = Math.random() < .35;
+    const peak = R(.08, .24), at = Math.random(), h0 = R(0, 360), travel = R(-150, 150);
+    A.forEach((x, i) => {
+      const t = n > 1 ? i / (n - 1) : 0;
+      if (!LOCKS.l) x.l = clamp((down ? hi + (lo - hi) * t : lo + (hi - lo) * t) + R(-.035, .035), .03, .97);
+      if (!LOCKS.c) x.c = clamp(peak * (1 - 1.4 * (t - at) * (t - at)) + R(-.02, .02), .01, .33);
+      if (!LOCKS.h) x.h = h0 + travel * t + R(-12, 12);
+    });
+    if (!LOCKS.h && !LOCKS.l && !LOCKS.c) doc.palette.name = 'Random palette';
+  }
+  const LOCK_SVG = on => `<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 ${on ? '8 0v4' : '7.5-1.5'}"/></svg>`;
+  function lockBtn(key, label) {
+    return h('button', { class: 'btn sm ghost icon-btn mk-lock' + (LOCKS[key] ? ' on' : ''), 'aria-pressed': String(LOCKS[key]), 'aria-label': `Lock ${label}`, title: LOCKS[key] ? `${label} is locked: Random leaves it alone` : `Lock ${label} so Random leaves it alone`, html: LOCK_SVG(LOCKS[key]),
+      onclick: () => { LOCKS[key] = !LOCKS[key]; buildInspector(); } });
+  }
+  function curve(key, lo, hi, fmtAx) {
+    const NS = 'http://www.w3.org/2000/svg', W = 280, H = 112, pad = 10, P = doc.palette;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'mk-curve');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', { l: 'Lightness', c: 'Chroma', h: 'Hue' }[key] + ' curve: drag the dots up or down');
+    let range = [lo, hi], dragging = -1;
+    const hueRange = () => { const hs = P.anchors.map(a => a.h); return [Math.floor((Math.min(...hs) - 25) / 10) * 10, Math.ceil((Math.max(...hs) + 25) / 10) * 10]; };
+    const X = i => pad + (W - 2 * pad) * (P.anchors.length > 1 ? i / (P.anchors.length - 1) : .5);
+    const Y = v => H - pad - (H - 2 * pad) * (clamp(v, range[0], range[1]) - range[0]) / (range[1] - range[0]);
+    const draw = () => {
+      if (key === 'h' && dragging < 0) range = hueRange();
+      const line = Array.from({ length: 57 }, (_, k) => { const t = k / 56; return (k ? 'L' : 'M') + (pad + (W - 2 * pad) * t).toFixed(1) + ' ' + Y(GL_PAL.channel(P.anchors, key, t, isLin())).toFixed(1); }).join('');
+      const stops = GL_PAL.steps(P.anchors, 12, isLin()).map((hx, i) => `<stop offset="${(i / 11).toFixed(3)}" stop-color="${hx}"/>`).join('');
+      let s = `<defs><linearGradient id="mkg-${key}" x1="0" x2="1">${stops}</linearGradient></defs>`;
+      s += `<rect x="${pad}" y="${pad}" width="${W - 2 * pad}" height="${H - 2 * pad}" rx="6" class="mk-bg"/>`;
+      s += `<path d="${line}L${W - pad} ${H - pad}L${pad} ${H - pad}Z" fill="url(#mkg-${key})" opacity=".32"/><path d="${line}" class="mk-line"/>`;
+      s += `<text x="${W - pad - 4}" y="${pad + 11}" class="mk-ax" text-anchor="end">${fmtAx(range[1])}</text><text x="${W - pad - 4}" y="${H - pad - 4}" class="mk-ax" text-anchor="end">${fmtAx(range[0])}</text>`;
+      P.anchors.forEach((a, i) => { s += `<circle data-i="${i}" cx="${X(i).toFixed(1)}" cy="${Y(a[key]).toFixed(1)}" r="${i === ui.kf ? 8 : 6.5}" fill="${M.lchToHex(a.l, a.c, M.wrapHue(a.h))}" class="mk-node${i === ui.kf ? ' sel' : ''}"><title>Keyframe ${i + 1}</title></circle>`; });
+      svg.innerHTML = s;
+    };
+    draw(); live.push(draw);
+    svg.addEventListener('pointerdown', e => { const c = e.target.closest('circle[data-i]'); if (!c) return; dragging = +c.dataset.i; ui.kf = dragging; try { svg.setPointerCapture(e.pointerId); } catch { } e.preventDefault(); draw(); });
+    svg.addEventListener('pointermove', e => {
+      if (dragging < 0) return;
+      const r = svg.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * H;
+      let v = range[0] + (H - pad - y) / (H - 2 * pad) * (range[1] - range[0]);
+      v = key === 'h' ? clamp(v, range[0] - 40, range[1] + 40) : clamp(v, lo, hi);
+      P.anchors[dragging][key] = v; makerEdit(); changed();
+    });
+    const up = () => { if (dragging < 0) return; dragging = -1; GL_PAL.unwrap(P.anchors); commit(); buildInspector(); };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    return svg;
+  }
+  function inspMaker() {
+    const P = doc.palette;
+    if (ui.kf == null || ui.kf >= P.anchors.length) ui.kf = 0;
+    const name = h('input', { class: 'txt', value: P.name, 'aria-label': 'Palette name', spellcheck: 'false' });
+    name.onchange = () => { P.name = name.value.trim().slice(0, 80) || 'Untitled palette'; commit(); };
+    const prev = h('div', { class: 'mk-prev' }), sw = h('div', { class: 'mk-swatches' }), stepsGrid = h('div', { class: 'mk-steps' });
+    const drawTop = () => {
+      prev.style.background = GL_PAL.css(P.anchors, 90, 28, isLin());
+      sw.innerHTML = '';
+      P.anchors.forEach((a, i) => sw.append(h('button', { class: 'mk-sw' + (i === ui.kf ? ' sel' : ''), style: `background:${M.lchToHex(a.l, a.c, M.wrapHue(a.h))}`, 'aria-label': `Keyframe ${i + 1}`, title: `Keyframe ${i + 1}`, onclick: () => { ui.kf = i; buildInspector(); } })));
+      stepsGrid.innerHTML = '';
+      GL_PAL.steps(P.anchors, makerSteps, isLin()).forEach(hx => stepsGrid.append(h('button', { class: 'mk-step', style: `background:${hx};color:${M.hexToLch(hx).L > .64 ? '#16161c' : '#ffffff'}`, title: `Copy ${hx}`, onclick: () => copyText(hx, `Copied ${hx}`) }, hx.slice(1))));
+    };
+    drawTop(); live.push(drawTop);
+    const n = P.anchors.length;
+    const setCount = k => { P.anchors = GL_PAL.resample(P.anchors, k, isLin()); ui.kf = Math.min(ui.kf, k - 1); makerEdit(); changed(true); commit(); };
+    const count = h('div', { class: 'mk-count' },
+      h('button', { class: 'btn sm ghost icon-btn', 'aria-label': 'Fewer keyframes', disabled: n <= 2 ? true : null, onclick: () => setCount(n - 1) }, '−'),
+      h('span', { class: 'mono', title: 'Keyframes' }, String(n)),
+      h('button', { class: 'btn sm ghost icon-btn', 'aria-label': 'More keyframes', disabled: n >= 8 ? true : null, onclick: () => setCount(n + 1) }, '+'));
+    const stepsSeg = pickSeg([[5, '5'], [7, '7'], [9, '9'], [13, '13']], makerSteps, v => { makerSteps = +v; drawTop(); });
+    const A = () => P.anchors, last = () => P.anchors[P.anchors.length - 1];
+    const hexList = () => GL_PAL.steps(P.anchors, makerSteps, isLin());
+    const cssText = () => { const ang = P.angle == null ? 90 : P.angle; return `background: linear-gradient(${ang}deg, ${hexList().join(', ')});\nbackground: ${GL_PAL.css(P.anchors, ang, makerSteps, isLin())};`; };
+    return [
+      sec('Palette maker',
+        h('div', { class: 'hint' }, 'Build a palette by shaping three curves. The mesh follows as you go, and Save keeps it in your Palettes under Mine.'),
+        name, prev, h('div', { class: 'mk-row' }, sw, count),
+        h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Steps'), stepsSeg), stepsGrid),
+      sec('Lightness',
+        h('div', { class: 'mk-pair' },
+          slider({ label: 'Start', min: 0, max: 1, step: .001, fmt: v => v.toFixed(3), get: () => A()[0].l, set: v => { reline('l', v, last().l, 0, 1); makerEdit(); } }),
+          slider({ label: 'End', min: 0, max: 1, step: .001, fmt: v => v.toFixed(3), get: () => last().l, set: v => { reline('l', A()[0].l, v, 0, 1); makerEdit(); } }),
+          lockBtn('l', 'lightness')),
+        curve('l', 0, 1, v => v.toFixed(0))),
+      sec('Chroma',
+        h('div', { class: 'mk-pair' },
+          slider({ label: 'Chroma', min: 0, max: .33, step: .001, fmt: v => v.toFixed(3), get: avgC, set: v => { const k = avgC(); A().forEach(a => { a.c = clamp(k > .002 ? a.c * v / k : v, 0, .37); }); makerEdit(); } }),
+          lockBtn('c', 'chroma')),
+        curve('c', 0, .33, v => v.toFixed(2))),
+      sec('Hue',
+        h('div', { class: 'mk-pair' },
+          slider({ label: 'Hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => M.wrapHue(A()[0].h), set: v => { const d = v - M.wrapHue(A()[0].h); A().forEach(a => { a.h += d; }); makerEdit(); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }),
+          lockBtn('h', 'hue')),
+        slider({ label: 'Travel', min: -360, max: 360, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) + '°', get: () => last().h - A()[0].h, set: v => { const h0 = A()[0].h; reline('h', h0, h0 + v, -1e4, 1e4); makerEdit(); } }),
+        curve('h', 0, 360, v => Math.round(M.wrapHue(v)) + '°')),
+      sec('Make',
+        h('div', { class: 'row' },
+          h('button', { class: 'btn sm', onclick: () => { randomPalette(); makerEdit(); changed(true); commit(); } }, 'Random'),
+          h('button', { class: 'btn sm', title: 'Flip the palette end to end', onclick: () => { P.anchors.reverse(); makerEdit(); changed(true); commit(); } }, 'Reverse')),
+        seg({ label: 'Curve shape', options: [['smooth', 'Smooth'], ['linear', 'Linear']], get: () => P.interp, set: v => { P.interp = v; makerEdit(); } }),
+        h('button', { class: 'btn primary', onclick: () => {
+          const nm = (P.name || 'Untitled palette').trim(), mine = getMine();
+          setMine([{ name: nm, anchors: P.anchors.map(a => ({ l: +a.l.toFixed(4), c: +a.c.toFixed(4), h: +a.h.toFixed(2) })), angle: P.angle == null ? 90 : P.angle, interp: P.interp, at: Date.now() }, ...mine.filter(m => m.name !== nm)].slice(0, 300));
+          toast(`Saved “${nm}” to My palettes.`);
+        } }, 'Save to My palettes'),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn sm', onclick: () => copyText(cssText(), 'Copied the CSS gradient.') }, 'Copy CSS'),
+          h('button', { class: 'btn sm', onclick: () => copyText(hexList().join(', '), `Copied ${makerSteps} hex colours.`) }, 'Copy hex')),
+        h('div', { class: 'hint' }, 'Locks keep a channel as it is when you press Random. Keyframes are the dots on the curves; the − and + buttons change how many there are.'))
+    ];
   }
 
   function inspEffects() {
@@ -1180,6 +1320,19 @@ const GLAPP = (() => {
       });
       ol.append(li);
     });
+    // Canvas: always the bottom layer. Can't be moved or deleted; the eye makes the backdrop transparent.
+    const pick = h('input', { type: 'color', value: doc.bg, 'aria-label': 'Backdrop colour' });
+    pick.addEventListener('click', e => e.stopPropagation());
+    pick.addEventListener('input', () => { doc.bg = pick.value; refreshLeft(); requestRender(); svgPreviewSoon(); cv.querySelector('.lsw').style.background = doc.bg; });
+    pick.addEventListener('change', () => { commit(); renderLayers(); });
+    const cvEye = h('button', { class: 'leye', 'aria-label': doc.transparent ? 'Show backdrop (currently transparent)' : 'Make backdrop transparent', title: doc.transparent ? 'Transparent: click to show the backdrop' : 'Make the backdrop transparent (PNG, SVG)',
+      html: doc.transparent ? '<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>' });
+    cvEye.addEventListener('click', e => { e.stopPropagation(); doc.transparent = !doc.transparent; board.classList.toggle('transparent', doc.transparent); requestRender(); svgPreviewSoon(); renderLayers(); commit(); toast(doc.transparent ? 'Backdrop is transparent. PNG and SVG exports keep it see-through.' : 'Backdrop is back.'); });
+    const cv = h('li', { class: 'layer canvas-layer' + (doc.transparent ? ' off' : ''), title: 'Canvas: the backdrop behind every point' },
+      h('span', { class: 'lnum mono', 'aria-hidden': 'true' }, ''),
+      h('span', { class: 'lsw swatch' + (doc.transparent ? ' checker' : ''), style: doc.transparent ? '' : `background:${doc.bg}`, title: 'Backdrop colour' }, pick),
+      h('span', { class: 'lname' }, 'Canvas'), cvEye);
+    ol.append(cv);
     const hb = $('#harmBadge');
     hb.hidden = doc.colorMode === 'free';
     hb.textContent = doc.colorMode === 'wheel' ? HARM[doc.harmony.mode].name : 'Palette';
@@ -1187,25 +1340,17 @@ const GLAPP = (() => {
 
   /* ── Left panel: seed, canvas ── */
   function refreshLeft() {
-    $('#seedInput').value = doc.seed;
-    $('#bgColor').value = doc.bg; $('#bgHex').value = doc.bg; $('#bgSwatch').style.background = doc.bg;
-    $('#transp').checked = doc.transparent;
-    $('#darkRow').hidden = doc.colorMode !== 'palette'; $('#darkStage').checked = doc.palette.dark;
-    const lbl = `${doc.w} × ${doc.h}`; $('#btnCanvas').textContent = lbl; $('#btnCanvas2').textContent = lbl;
+    // the backdrop colour lives on the Canvas layer row
+    const cs = document.querySelector('.canvas-layer .lsw');
+    if (cs) { if (!doc.transparent) cs.style.background = doc.bg; const ci = cs.querySelector('input'); if (ci) ci.value = doc.bg; }
+    const lbl = `${doc.w} × ${doc.h}`; $('#btnCanvas .lbl-size').textContent = lbl;
     const s = SIZES.find(z => z[1] === doc.w && z[2] === doc.h) || LED_SIZES.find(z => z[1] === doc.w && z[2] === doc.h);
     $('#stageChip').textContent = s ? `${s[0]} · ${doc.w}×${doc.h}` : `${doc.w}×${doc.h}`;
     if (document.activeElement !== $('#docName')) $('#docName').value = doc.name;
   }
   document.querySelectorAll('#arrangeRow [data-arrange]').forEach(b => b.addEventListener('click', () => arrangePoints(b.dataset.arrange)));
-  $('#darkStage').onchange = e => { doc.palette.dark = e.target.checked; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); changed(true); commit(); };
   function shuffle() { loadDoc(roll(1 + Math.floor(Math.random() * 99998), doc)); }
   $('#btnShuffle').onclick = shuffle;
-  $('#btnApplySeed').onclick = () => { const s = parseInt($('#seedInput').value, 10); if (Number.isFinite(s) && s >= 0) loadDoc(roll(s, doc)); else toast('A seed is a whole number, like 1024.'); };
-  $('#seedInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnApplySeed').click(); });
-  $('#bgColor').oninput = e => { doc.bg = e.target.value; refreshLeft(); requestRender(); svgPreviewSoon(); };
-  $('#bgColor').onchange = () => commit();
-  $('#bgHex').onchange = e => { const v = M.validHex(e.target.value, null); if (v) { doc.bg = v; commit(); } refreshLeft(); requestRender(); svgPreviewSoon(); };
-  $('#transp').onchange = e => { doc.transparent = e.target.checked; board.classList.toggle('transparent', doc.transparent); requestRender(); svgPreviewSoon(); commit(); };
   $('#docName').onchange = e => { doc.name = e.target.value.trim().slice(0, 80) || 'Untitled'; commit(); };
   $('#btnAddPt').onclick = () => addPoint();
   // ⋯ menu on each layer row
@@ -1227,8 +1372,7 @@ const GLAPP = (() => {
     const first = pop && pop.querySelector('.menu-item:not([disabled])'); if (first) first.focus();
   }
   $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
-  $('#btnCanvas').onclick = e => openCanvasPop(e.currentTarget);
-  $('#btnCanvas2').onclick = e => openCanvasPop(e.currentTarget);
+  $('#btnCanvas').onclick = e => { if (pop && pop.classList.contains('pop-project')) closePop(); else openProjectPop(e.currentTarget); };
   $('#btnLibrary').onclick = () => openLibrary();
   $('#btnPalettes').onclick = () => openPalettes();
   $('#btnSettings').onclick = e => openSettings(e.currentTarget);
@@ -1336,19 +1480,42 @@ const GLAPP = (() => {
     setTimeout(() => document.addEventListener('pointerdown', outside), 0);
     function outside(e) { if (pop && !pop.contains(e.target) && !anchor.contains(e.target)) { closePop(); document.removeEventListener('pointerdown', outside); } }
   }
-  function openCanvasPop(anchor) {
+  // Project settings (top bar): canvas size, seed + shuffle, and the active palette
+  function openProjectPop(anchor) {
+    anchor = anchor && anchor.isConnected ? anchor : $('#btnCanvas');
     const all = [...SIZES, ...LED_SIZES.filter(l => !SIZES.some(s => s[1] === l[1] && s[2] === l[2]))];
+    const curIdx = () => all.findIndex(s => s[1] === doc.w && s[2] === doc.h);
     const sel = h('select', { class: 'sel-ctl', 'aria-label': 'Ratio' }, all.map(([n, w, hh], i) => h('option', { value: i }, `${n} · ${w}×${hh}`)), h('option', { value: 'c' }, 'Custom'));
-    const cur = all.findIndex(s => s[1] === doc.w && s[2] === doc.h); sel.value = cur >= 0 ? cur : 'c';
+    sel.value = curIdx() >= 0 ? curIdx() : 'c';
     const W = h('input', { class: 'txt mono', type: 'number', min: 64, max: 12000, value: doc.w, 'aria-label': 'Width' });
     const H = h('input', { class: 'txt mono', type: 'number', min: 64, max: 12000, value: doc.h, 'aria-label': 'Height' });
     sel.onchange = () => { if (sel.value === 'c') return; const s = all[+sel.value]; W.value = s[1]; H.value = s[2]; setCanvasSize(s[1], s[2]); };
-    const apply = () => { const w = +W.value, hh = +H.value; if (w >= 64 && hh >= 64) setCanvasSize(w, hh); else toast('Width and height must be between 64 and 12000 px.'); sel.value = all.findIndex(s => s[1] === doc.w && s[2] === doc.h) >= 0 ? all.findIndex(s => s[1] === doc.w && s[2] === doc.h) : 'c'; };
+    const apply = () => { const w = +W.value, hh = +H.value; if (w >= 64 && hh >= 64) setCanvasSize(w, hh); else toast('Width and height must be between 64 and 12000 px.'); sel.value = curIdx() >= 0 ? curIdx() : 'c'; };
     W.onchange = apply; H.onchange = apply;
-    openPop(anchor, [h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Canvas'), sel,
-      h('div', { class: 'wh' }, W, h('span', { class: 'hint' }, '×'), H, h('span', { class: 'hint' }, 'px')),
-      h('div', { class: 'hint' }, 'Exports can go larger than the canvas; the canvas only sets the shape.'))]);
+    const seed = h('input', { class: 'txt mono', inputmode: 'numeric', value: doc.seed, 'aria-label': 'Seed' });
+    const applySeed = () => { const v = parseInt(seed.value, 10); if (Number.isFinite(v) && v >= 0) { loadDoc(roll(v, doc)); openProjectPop(anchor); } else toast('A seed is a whole number, like 1024.'); };
+    seed.addEventListener('keydown', e => { if (e.key === 'Enter') applySeed(); e.stopPropagation(); });
+    const P = doc.palette;
+    const palBody = doc.colorMode === 'palette'
+      ? [h('div', { class: 'proj-pal' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'hint' }, P.source)),
+         h('div', { class: 'proj-strip', style: `background:${GL_PAL.css(P.anchors, 90, 20, P.interp === 'linear')}` })]
+      : [h('div', { class: 'hint' }, doc.colorMode === 'wheel' ? `No palette: colours come from the wheel (${HARM[doc.harmony.mode].name}).` : 'No palette: every point keeps its own colour.')];
+    openPop(anchor, [
+      h('div', { class: 'psec' }, h('div', { class: 'proj-head' }, 'Project settings')),
+      h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Canvas size'), sel,
+        h('div', { class: 'wh' }, W, h('span', { class: 'hint' }, '×'), H, h('span', { class: 'hint' }, 'px')),
+        h('div', { class: 'hint' }, 'Exports can go larger than the canvas; the canvas only sets the shape.')),
+      h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Seed'),
+        h('div', { class: 'row' }, seed, h('button', { class: 'btn sm', style: 'flex:none', onclick: applySeed }, 'Apply')),
+        h('button', { class: 'btn sm', title: 'Shuffle (R)', onclick: () => { shuffle(); openProjectPop(anchor); } }, 'Shuffle', h('kbd', { class: 'proj-kbd' }, 'R')),
+        h('div', { class: 'hint' }, 'Shuffle picks a new seed. It changes points and colours, never your effects.')),
+      h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Palette'), ...palBody,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn sm', onclick: () => { closePop(); openPalettes(); } }, 'Browse palettes'),
+          h('button', { class: 'btn sm', onclick: () => { closePop(); ui.tab = 'palette'; savePrefs(); buildTabs(); buildInspector(); } }, 'Edit palette')))
+    ], 'pop-project');
   }
+  const openCanvasPop = openProjectPop;
   function openSettings(anchor) {
     const themeSeg = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
     [['dark', 'Dark'], ['light', 'Light']].forEach(([k, l]) => themeSeg.append(h('button', { 'aria-pressed': String(prefs.theme === k), onclick: () => { prefs.theme = k; savePrefs(); applyTheme(); openSettings(anchor); } }, l)));
@@ -1427,13 +1594,15 @@ const GLAPP = (() => {
     const D = GL_PALETTE_DATA;
     let src = ui.palSrc || 'webgradients', layout = ui.palLayout || 'flow', q = '';
     const row = (r, source) => ({ name: r[0], source, angle: r[1], hexes: r[2].split(' ') });
-    const fromSource = s => s === 'grabient'
+    const fromSource = s => s === 'mine'
+      ? getMine().map(p => ({ name: p.name, source: 'Mine', angle: p.angle == null ? 90 : p.angle, anchors: p.anchors, interp: p.interp }))
+      : s === 'grabient'
       ? [...grabStore().map(g => ({ name: g.name, source: 'Grabient', angle: g.angle, anchors: g.anchors })), ...D.grabient.map(r => row(r, 'Grabient'))]
       : D[s].map(r => row(r, s === 'webgradients' ? 'WebGradients' : 'uiGradients'));
     const items = () => {
       const favs = getFavs(), rank = new Map(favs.map((k, i) => [k, i]));
       if (src === 'favs') {
-        const all = [...fromSource('webgradients'), ...fromSource('uigradients'), ...fromSource('grabient')];
+        const all = [...fromSource('mine'), ...fromSource('webgradients'), ...fromSource('uigradients'), ...fromSource('grabient')];
         const seen = new Set();
         return all.filter(it => { const k = favKey(it); if (!rank.has(k) || seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => rank.get(favKey(a)) - rank.get(favKey(b)));
       }
@@ -1461,17 +1630,17 @@ const GLAPP = (() => {
         const star = h('button', { class: 'pal-star' + (fav ? ' on' : ''), 'aria-pressed': String(fav), 'aria-label': fav ? `Remove ${it.name} from favourites` : `Add ${it.name} to favourites`, title: fav ? 'Remove from favourites' : 'Add to favourites', html: STAR,
           onclick: e => { e.stopPropagation(); toggleFav(it); render(); } });
         grid.append(h('div', { class: 'pal-card' + (fav ? ' fav' : ''), role: 'button', tabindex: 0, title: `${it.name} · ${it.source}`, onclick: () => apply(it), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apply(it); } } },
-          h('span', { class: 'pal-strip', style: `background:${bg}` }, star),
+          h('span', { class: 'pal-strip', style: `background:${bg}` }, star, it.source === 'Mine' ? h('button', { class: 'pal-star pal-del', 'aria-label': `Delete ${it.name}`, title: 'Delete from My palettes', html: '×', onclick: e => { e.stopPropagation(); setMine(getMine().filter(p => p.name !== it.name)); toast(`Deleted “${it.name}”.`); render(); } }) : null),
           h('span', { class: 'pal-name' }, it.name, src === 'favs' ? h('small', {}, it.source) : null)));
       });
-      if (!list.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, src === 'favs' && !q ? 'No favourites yet. Tap the star on any palette and it shows up here, and at the top of its own list.' : 'No palettes match that name.'));
+      if (!list.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, src === 'mine' && !q ? 'No palettes of your own yet. Make one in the Palette tab and press Save to My palettes.' : src === 'favs' && !q ? 'No favourites yet. Tap the star on any palette and it shows up here, and at the top of its own list.' : 'No palettes match that name.'));
       count.textContent = `${list.length} palette${list.length === 1 ? '' : 's'}`;
     };
     function apply(it) {
       const anchors = it.anchors ? GL_PAL.norm(it.anchors) : GL_PAL.fromHexes(it.hexes);
       if (!anchors) { toast('That palette has fewer than two colours.', 'warn'); return; }
       doc.colorMode = 'palette'; doc.harmony.on = false;
-      Object.assign(doc.palette, { name: it.name, source: it.source, angle: it.angle, anchors, dark: dark.checked });
+      Object.assign(doc.palette, { name: it.name, source: it.source, angle: it.angle, anchors, dark: dark.checked, interp: it.interp === 'linear' ? 'linear' : 'smooth' });
       if (layout !== 'keep') { layoutPoints(doc, layout); ui.sel = doc.points[0].id; }
       applyPalette(doc); doc.bg = paletteBackdrop(doc); ui.kf = 0; ui.tab = 'colour';
       m.close(); refreshLeft(); buildTabs(); changed(true); commit();
@@ -1506,7 +1675,7 @@ const GLAPP = (() => {
     };
     imp.addEventListener('keydown', e => { if (e.key === 'Enter') impBtn.click(); });
     search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); render(); });
-    const srcSeg = pickSeg([['favs', `★ Favourites · ${getFavs().length}`], ['webgradients', `WebGradients · ${D.webgradients.length}`], ['uigradients', `uiGradients · ${D.uigradients.length}`], ['grabient', 'Grabient']], src, v => { src = ui.palSrc = v; render(); });
+    const srcSeg = pickSeg([['favs', `★ Favourites · ${getFavs().length}`], ['mine', `Mine · ${getMine().length}`], ['webgradients', `WebGradients · ${D.webgradients.length}`], ['uigradients', `uiGradients · ${D.uigradients.length}`], ['grabient', 'Grabient']], src, v => { src = ui.palSrc = v; render(); });
     const favTab = srcSeg.querySelector('[data-v="favs"]');
     const m = openModal({
       title: 'Palettes',
