@@ -743,6 +743,19 @@ body.maker-on .app { visibility: hidden; }
   .kf-title { visibility: hidden; }
   .kf-track, .kf-ruler { margin: 0 6px; }
 }
+
+/* v1.10 · palette browser inside the Colour tab */
+.pb-head { gap: 8px; position: sticky; top: 0; z-index: 2; background: var(--s1); }
+.pb-top { align-items: center; gap: 6px; }
+.pb-top .btn span { margin-left: 2px; }
+.pb-title { font-size: 13px; }
+.pb-meta { align-items: center; font-size: 11px; }
+.pb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pb-grid .pal-card { padding: 5px; gap: 4px; border-radius: 10px; }
+.pb-grid .pal-strip { height: 40px; border-radius: 6px; }
+.pb-grid .pal-name { font-size: 11.5px; }
+.pal-card.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pb-grid .pal-card:hover { transform: translateY(-1px); border-color: var(--fg3); }
 </style>
 </head>
 <body>
@@ -2140,7 +2153,7 @@ const GLAPP = (() => {
     dirty = false; if (!R) return;
     const [w, hh] = previewSize();
     if (view.width !== w || view.height !== hh) { view.width = w; view.height = hh; }
-    try { R.render(frameFor(doc, ui.time, { motion: ui.mode === 'motion' }), w, hh); }
+    try { R.render(frameFor(ui.previewDoc || doc, ui.time, { motion: ui.mode === 'motion' }), w, hh); }
     catch (e) { console.error(e); }
   }
 
@@ -2578,7 +2591,7 @@ const GLAPP = (() => {
   function buildTabs() {
     const tabs = $('#tabs'); tabs.innerHTML = ''; tabs.append(h('span', { class: 'thumb' }));
     if (!TABS[ui.mode].includes(ui.tab)) ui.tab = ui.mode === 'motion' ? 'motion' : ui.mode === 'vector' ? 'vector' : 'colour';
-    TABS[ui.mode].forEach(t => tabs.append(h('button', { role: 'tab', 'aria-selected': String(t === ui.tab), onclick: () => { ui.tab = t; savePrefs(); buildTabs(); buildInspector(); } }, TAB_NAMES[t])));
+    TABS[ui.mode].forEach(t => tabs.append(h('button', { role: 'tab', 'aria-selected': String(t === ui.tab), onclick: () => { if (t !== 'colour' && ui.palBrowse) { ui.palBrowse = false; ui.previewDoc = null; requestRender(); } ui.tab = t; savePrefs(); buildTabs(); buildInspector(); } }, TAB_NAMES[t])));
     requestAnimationFrame(() => placeThumb(tabs));
   }
   function buildInspector() {
@@ -2705,6 +2718,7 @@ const GLAPP = (() => {
       h('button', { class: 'btn sm ghost icon-btn', 'aria-label': 'Next point', disabled: n < 2 ? true : null, onclick: () => go(1), html: '<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>' }));
   }
   function inspColour() {
+    if (ui.palBrowse) return palBrowser();
     const p = selPt(), out = [];
     out.push(csec('Colour source', 'colsource', TIP(SOURCE_HINT[doc.colorMode]),
       seg({ label: 'Colour source', options: [['free', 'Free'], ['wheel', 'Wheel'], ['palette', 'Palette']], get: () => doc.colorMode, set: setColorMode })));
@@ -2735,6 +2749,72 @@ const GLAPP = (() => {
       body.push(csec('Settings', 'sub:ptsettings', ...set));
     }
     return csec(h('span', { class: 'pt-head' }, h('span', { class: 'pt-sw', style: `background:${ptHex(p)}` }), 'Colour'), 'ptcolour', ...body);
+  }
+
+  /* ── Palette browser in the Colour tab ──
+     A grid of every palette. Hovering one previews it on the canvas (nothing changes until you
+     click); clicking applies it to your points and keeps the browser open to try more. */
+  function palBrowser() {
+    const D = GL_PALETTE_DATA;
+    let src = ui.palSrc || 'webgradients', q = ui.palQuery || '';
+    const clearPreview = () => { if (ui.previewDoc) { ui.previewDoc = null; requestRender(); } };
+    const anchorsOf = it => itemAnchors(it);
+    const preview = it => {
+      const anchors = anchorsOf(it); if (!anchors) return;
+      const d = JSON.parse(JSON.stringify(doc));
+      d.colorMode = 'palette'; d.harmony.on = false;
+      Object.assign(d.palette, { name: it.name, source: it.source, angle: it.angle, anchors, interp: it.interp === 'linear' ? 'linear' : 'smooth' });
+      applyPalette(d); d.bg = paletteBackdrop(d);
+      ui.previewDoc = d; requestRender();
+    };
+    const apply = it => {
+      const anchors = anchorsOf(it);
+      if (!anchors) { toast('That palette has fewer than two colours.', 'warn'); return; }
+      ui.previewDoc = null;
+      doc.colorMode = 'palette'; doc.harmony.on = false;
+      Object.assign(doc.palette, { name: it.name, source: it.source, angle: it.angle, anchors, interp: it.interp === 'linear' ? 'linear' : 'smooth' });
+      applyPalette(doc); doc.bg = paletteBackdrop(doc); ui.kf = 0;
+      changed(true); commit();
+    };
+    const close = () => { ui.palBrowse = false; clearPreview(); buildInspector(); };
+    const search = h('input', { class: 'txt', type: 'search', placeholder: 'Search palettes', 'aria-label': 'Search palettes', value: q });
+    const source = h('select', { class: 'sel-ctl', 'aria-label': 'Palette library' },
+      [['favs', `★ Favourites · ${getFavs().length}`], ['mine', `Mine · ${getMine().length}`], ['webgradients', `WebGradients · ${D.webgradients.length}`], ['uigradients', `uiGradients · ${D.uigradients.length}`], ['grabient', 'Grabient']].map(([v, l]) => h('option', { value: v }, l)));
+    source.value = src;
+    const grid = h('div', { class: 'pal-grid pb-grid' }), count = h('span', { class: 'hint' });
+    const render = () => {
+      grid.innerHTML = '';
+      const list = paletteList(src).filter(it => !q || it.name.toLowerCase().includes(q)), favSet = new Set(getFavs());
+      list.forEach(it => {
+        const bg = it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90), fav = favSet.has(favKey(it));
+        const cur = doc.colorMode === 'palette' && doc.palette.name === it.name && doc.palette.source === it.source;
+        const star = h('button', { class: 'pal-star' + (fav ? ' on' : ''), 'aria-pressed': String(fav), 'aria-label': fav ? `Remove ${it.name} from favourites` : `Add ${it.name} to favourites`, html: STAR,
+          onclick: e => { e.stopPropagation(); const k = favKey(it), f = getFavs(); setFavs(f.includes(k) ? f.filter(x => x !== k) : [k, ...f]); render(); } });
+        const card = h('div', { class: 'pal-card' + (fav ? ' fav' : '') + (cur ? ' cur' : ''), role: 'button', tabindex: 0, 'aria-pressed': String(cur), title: `${it.name} · ${it.source}` },
+          h('span', { class: 'pal-strip', style: `background:${bg}` }, star), h('span', { class: 'pal-name' }, it.name));
+        card.addEventListener('pointerenter', () => preview(it));
+        card.addEventListener('focus', () => preview(it));
+        card.addEventListener('click', () => { apply(it); render(); });
+        card.addEventListener('keydown', e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apply(it); render(); } });
+        grid.append(card);
+      });
+      if (!list.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, src === 'favs' && !q ? 'No favourites yet. Star a palette to keep it here.' : src === 'mine' && !q ? 'No palettes of your own yet. Make one in the Palette Maker.' : 'No palettes match that name.'));
+      count.textContent = `${list.length} palette${list.length === 1 ? '' : 's'}`;
+    };
+    grid.addEventListener('pointerleave', clearPreview);
+    grid.addEventListener('focusout', e => { if (!grid.contains(e.relatedTarget)) clearPreview(); });
+    search.addEventListener('input', () => { q = ui.palQuery = search.value.trim().toLowerCase(); render(); });
+    source.addEventListener('change', () => { src = ui.palSrc = source.value; grid.scrollTop = 0; render(); });
+    render();
+    requestAnimationFrame(() => { const c = grid.querySelector('.pal-card.cur'); if (c) c.scrollIntoView({ block: 'nearest' }); });
+    return [h('div', { class: 'psec pb-head' },
+      h('div', { class: 'row pb-top' },
+        h('button', { class: 'btn sm ghost', onclick: close, html: '<svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg><span>Done</span>' }),
+        h('b', { class: 'pb-title' }, 'Browse palettes'), h('span', { class: 'grow' }),
+        h('button', { class: 'btn sm ghost', title: 'Open the full Palettes window (import, arrange)', onclick: () => { close(); openPalettes(); } }, 'More…')),
+      search, source,
+      h('div', { class: 'row pb-meta' }, count, h('span', { class: 'grow' }), h('span', { class: 'hint' }, 'Hover to preview · click to apply'))),
+      h('div', { class: 'psec pb-body' }, grid)];
   }
 
   /* ── Wheel mode ── */
@@ -2853,7 +2933,7 @@ const GLAPP = (() => {
       h('button', { class: 'btn sm', onclick: () => { P.anchors.reverse(); applyPalette(doc); changed(true); commit(); } }, 'Reverse'));
     return csec('Palette', 'palette',
       TIP('Click a keyframe above the strip to edit it. Drag the numbered markers below it to move points along the palette.'),
-      h('div', { class: 'pal-head' }, h('div', { class: 'pal-title' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'muted' }, P.source)), h('button', { class: 'btn sm', onclick: () => openPalettes() }, 'Browse…')),
+      h('div', { class: 'pal-head' }, h('div', { class: 'pal-title' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'muted' }, P.source)), h('button', { class: 'btn sm', onclick: () => { ui.palBrowse = true; buildInspector(); } }, 'Browse…')),
       strip, kfCtl, tools,
       h('button', { class: 'btn sm primary', onclick: () => openMaker() }, 'Open Palette Maker'),
       h('div', { class: 'tip-row' }, toggle({ label: 'Dark stage', get: () => P.dark, set: v => { P.dark = v; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); } }),

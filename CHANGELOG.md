@@ -17,6 +17,11 @@ The version lives in `VERSION`. `bash build.sh` stamps it into the app, which sh
   - Each keyframe has its own ease to the next: Smooth, Linear, Ease in, Ease out, Spring, Bounce or Hold. Padding sets how long Smooth and the eases take, and Dampening sets how fast Spring settles. A small curve previews the ease.
   - Loop back to the first keyframe keeps the clip seamless.
   - Outside Motion, moving a keyed point moves its whole animation.
+- **Browse palettes in the Colour tab:** Browse… opens a grid of every palette right in the panel, so the canvas stays in view.
+  - Hovering a palette previews it on the canvas. Nothing changes until you click.
+  - Clicking applies it to your points and keeps the grid open so you can try more. Undo steps back.
+  - Search and a library picker (Favourites, Mine, WebGradients, uiGradients, Grabient) sit at the top, with stars to favourite.
+  - Done returns to the Colour tab, and More… opens the full Palettes window.
 - **Liquid effect** in the Effects tab. It folds the image into flowing, marbled ribbons.
   - Settings: Amount, Scale, Direction, Stretch, Detail and Shine (a soft glossy sheen along the folds).
   - New flow reshuffles the pattern.

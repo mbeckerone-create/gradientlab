@@ -732,3 +732,16 @@ body.maker-on .app { visibility: hidden; }
   .kf-title { visibility: hidden; }
   .kf-track, .kf-ruler { margin: 0 6px; }
 }
+
+/* v1.10 · palette browser inside the Colour tab */
+.pb-head { gap: 8px; position: sticky; top: 0; z-index: 2; background: var(--s1); }
+.pb-top { align-items: center; gap: 6px; }
+.pb-top .btn span { margin-left: 2px; }
+.pb-title { font-size: 13px; }
+.pb-meta { align-items: center; font-size: 11px; }
+.pb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pb-grid .pal-card { padding: 5px; gap: 4px; border-radius: 10px; }
+.pb-grid .pal-strip { height: 40px; border-radius: 6px; }
+.pb-grid .pal-name { font-size: 11.5px; }
+.pal-card.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pb-grid .pal-card:hover { transform: translateY(-1px); border-color: var(--fg3); }
