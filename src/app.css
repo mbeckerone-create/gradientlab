@@ -624,3 +624,47 @@ body.maker-on .app { visibility: hidden; }
 @media (max-width: 640px) { .wl-palhead .txt, .wl-palhead .sel-ctl { flex: 1; width: auto; } .wl-seed { width: 96px; } }
 .mk-wheel { width: 280px; height: 280px; }
 .mk-tabs .seg { width: 100%; }
+
+/* ── Recent projects (main menu) ── */
+.wl-recent { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; border-radius: 16px; border: var(--b) solid var(--line); background: color-mix(in oklch, var(--s1) 80%, transparent); padding: 10px; }
+.wl-recent-head, .wl-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px 132px 56px; align-items: center; gap: 10px; }
+.wl-recent-head { padding: 2px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--fg3); }
+.wl-recent-head span:first-child { color: var(--fg2); }
+/* five rows tall (48px each), scroll for the rest */
+.wl-rows { display: flex; flex-direction: column; gap: 2px; max-height: calc(5 * 48px + 4 * 2px); overflow-y: auto; scrollbar-width: thin; }
+.wl-row { min-height: 48px; padding: 0 8px; border-radius: 9px; cursor: pointer; flex: none; }
+.wl-row:hover, .wl-row:focus-visible { background: var(--hover); outline: none; }
+.wl-row.cur { background: var(--accent-soft); }
+.wl-row-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wl-row-name b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-row-strip { width: 44px; height: 26px; border-radius: 6px; flex: none; box-shadow: 0 0 0 1px var(--line2) inset; }
+.wl-row-strip.blank { border: var(--b) dashed var(--line2); box-shadow: none; }
+.wl-type { font-size: 12px; color: var(--fg2); white-space: nowrap; }
+.wl-type::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: oklch(0.7 0.14 270); }
+.wl-type.palette::before { background: oklch(0.78 0.15 70); }
+.wl-when { font-size: 12px; color: var(--fg3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wl-del { justify-self: end; height: 26px; min-width: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--fg3); font-size: 15px; opacity: 0; }
+.wl-row:hover .wl-del, .wl-del:focus-visible, .wl-del.armed { opacity: 1; }
+.wl-del:hover { background: var(--hover); color: var(--danger); }
+.wl-del.armed { color: var(--danger); font-size: 12px; font-weight: 600; background: color-mix(in oklch, var(--danger) 14%, transparent); }
+@media (max-width: 640px) {
+  .wl-recent-head, .wl-row { grid-template-columns: minmax(0, 1fr) auto 40px; }
+  .wl-recent-head span:nth-child(2), .wl-type { display: none; }
+}
+
+/* ── v1.9: layering, mesh picker, maker sidebar toggle ── */
+.pop { z-index: 75; }            /* above the Palette Maker page (45) and the main menu (70) */
+.scrim { z-index: 80; }          /* dialogs open over the main menu too */
+.toasts { z-index: 95; }
+.mk-body.side-closed { grid-template-columns: minmax(0, 1fr) 412px; }
+.mk-body.side-closed .mk-side { display: none; }
+@media (max-width: 1100px) { .mk-body.side-closed { grid-template-columns: minmax(0, 1fr) 340px; } }
+.pop.pop-export, .pop.pop-save { width: 300px; }
+/* mesh picker tiles: r 10 / pad 5 → image r 5 */
+.wl-meshes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.wl-mesh { display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 10px; border: var(--b) solid var(--line); background: var(--s2); text-align: left; min-width: 0; }
+.wl-mesh:hover { border-color: var(--line2); }
+.wl-mesh.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.wl-mesh-img { aspect-ratio: 16 / 9; border-radius: 5px; background: var(--s3) center / cover no-repeat; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; display: grid; place-items: center; font-size: 12px; color: var(--fg3); }
+.wl-mesh.blank .wl-mesh-img, .wl-mesh.more .wl-mesh-img { background: transparent; border: var(--b) dashed var(--line2); box-shadow: none; }
+.wl-mesh.more .wl-mesh-img { color: var(--accent); font-weight: 600; }

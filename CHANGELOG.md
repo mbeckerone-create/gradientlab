@@ -8,6 +8,24 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.9.0 · 2026-11-29
+
+- **Project files:**
+  - Every project now autosaves as its own file.
+  - The main menu lists **Recent projects** under Continue and Mesh Library, with name, type (Gradient Maker or Palette Maker) and when it was last opened. The list is newest first, five rows tall and scrolls for more.
+  - Click a row to reopen it: palette projects open in the Palette Maker. Hover a row to delete it, which asks you to confirm.
+- **Save button** in the top bar of both the Gradient Maker and the Palette Maker. Name the project and save it now; it also keeps autosaving.
+- **Gradient styles** at the top of the Mesh Library: Circle (a true five-tone radial), Linear, Diagonal, Horizon, Four corners, Spotlight, Aurora and Conic. Any palette recolours them, and the 24 mesh presets are still there below.
+- **New Ring shape,** which builds smooth radial gradients. It has a Ring width setting and exports to SVG.
+- **Mesh picker on the main menu,** before Palette:
+  - Circle is the default, and live thumbnails re-tint when you pick a palette.
+  - Blank starts an empty canvas, and More… opens the whole Mesh Library to choose from.
+  - With no palette, the mesh keeps its own colours.
+- **Palette Maker:**
+  - Bars is the default view and comes first; Wheel is the default tab and comes first.
+  - The palette library sidebar collapses with a button in the top bar.
+  - Export swatches moved to an Export button next to undo.
+
 ## 1.8.0 · 2026-11-29
 
 - **Main menu:**

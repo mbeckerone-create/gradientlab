@@ -28,7 +28,7 @@ const GLAPP = (() => {
 
   /* ── Constants ── */
   const BLENDS = ['Mesh', 'Add', 'Screen', 'Multiply', 'Overlay', 'Darken', 'Lighten', 'Soft light', 'Hard light', 'Difference', 'Exclusion'];
-  const SHAPES = ['Ellipse', 'Box', 'Band', 'Polygon', 'Custom'];
+  const SHAPES = ['Ellipse', 'Box', 'Band', 'Polygon', 'Custom', 'Ring'];
   const SIZES = [['16:9', 1920, 1080], ['9:16', 1080, 1920], ['1:1', 1500, 1500], ['4:5', 1080, 1350], ['3:2', 1800, 1200], ['2:3', 1200, 1800], ['21:9', 2560, 1080]];
   const LED_SIZES = [['HD 16:9', 1920, 1080], ['4K UHD', 3840, 2160], ['Portrait', 1080, 1920], ['Wide wall', 3840, 1080]];
   const GRAIN_PRESETS = {
@@ -65,6 +65,15 @@ const GLAPP = (() => {
   // Built-in mesh presets, each made from a bundled palette: palette + layout + seed + effects.
   // src: webgradients | uigradients | grabient. fx: blur 0–5, grain preset, glow intensity, bands steps, vig.
   const BUILTINS = [
+    // classic gradient styles first (style: true); a palette recolours any of them
+    { name: 'Circle', style: true, blend: 1, src: 'webgradients', pal: 'Fabled Sunset', layout: 'circle', seed: 101, blur: .5, grain: 'fine', vig: .15 },
+    { name: 'Linear', style: true, blend: 1, src: 'webgradients', pal: 'Magic Ray', layout: 'linear', seed: 102, blur: .4, grain: 'fine', vig: .1 },
+    { name: 'Diagonal', style: true, blend: 1, src: 'webgradients', pal: 'Frozen Heat', layout: 'diagonal', seed: 103, blur: .4, grain: 'fine', vig: .1 },
+    { name: 'Horizon', style: true, blend: 1, src: 'grabient', pal: 'Sunset orange to pink', layout: 'horizon', seed: 104, blur: .4, grain: 'fine', vig: .1 },
+    { name: 'Four corners', style: true, src: 'uigradients', pal: 'JShine', layout: 'corners', seed: 105, blur: .6, grain: 'fine', vig: .15 },
+    { name: 'Spotlight', style: true, src: 'grabient', pal: 'Navy to teal glow', layout: 'spotlight', seed: 106, blur: .6, grain: 'fine', vig: .3 },
+    { name: 'Aurora', style: true, src: 'uigradients', pal: 'Under Blue Green', layout: 'aurora', seed: 107, blur: .8, glow: .3, grain: 'fine', vig: .25 },
+    { name: 'Conic', style: true, src: 'webgradients', pal: 'Teen Party', layout: 'conic', seed: 108, blur: .7, grain: 'fine', vig: .15 },
     { name: 'Ember Wash', src: 'webgradients', pal: 'Fabled Sunset', layout: 'flow', seed: 14417, blur: .5, grain: 'fine', vig: .3 },
     { name: 'Night Signal', src: 'webgradients', pal: 'Teen Party', layout: 'scatter', seed: 773, blur: .4, glow: .45, grain: 'fine' },
     { name: 'Cold Vapour', src: 'grabient', pal: 'Navy to teal glow', layout: 'bloom', seed: 2210, blur: 1.4, grain: 'silver' },
@@ -182,7 +191,7 @@ const GLAPP = (() => {
     }
     q.fill = Math.round(num(p.fill, 0, 2, 0)); q.gAngle = num(p.gAngle, -100, 100, 0); q.gHard = num(p.gHard, .02, 2, 1);
     q.opacity = num(p.opacity, 0, 1, 1); q.falloff = num(p.falloff, .2, 8, 2);
-    q.shape = Math.round(num(p.shape, 0, 4, 0)); q.blend = Math.round(num(p.blend, 0, 10, 0));
+    q.shape = Math.round(num(p.shape, 0, 5, 0)); q.blend = Math.round(num(p.blend, 0, 10, 0));
     q.round = num(p.round, 0, 1, .35); q.sides = Math.round(num(p.sides, 3, 12, 5)); q.star = num(p.star, 0, .95, 0);
     q.slot = Math.round(num(p.slot, 0, 64, i));
     const cs = p.custom || p.customShape || {};
@@ -242,7 +251,45 @@ const GLAPP = (() => {
   }
   function applyColour(d) { if (d.colorMode === 'wheel') applyHarmony(d); else if (d.colorMode === 'palette') applyPalette(d); }
   // New point arrangements that show a palette off. Positions are in uv; sizes in canvas-height units.
+  // Classic gradient styles. Points sit on the palette (pt 0..1), so any palette recolours them.
+  const STYLE_KINDS = ['circle', 'linear', 'diagonal', 'horizon', 'corners', 'spotlight', 'aurora', 'conic'];
+  function styleLayout(d, kind, r) {
+    const aspect = d.w / d.h, R = (a, b) => a + (b - a) * r(), pts = [];
+    const add = o => pts.push(makePoint(Object.assign({ falloff: 1.3, slot: pts.length, mo: randMo(r) }, o)));
+    const at = (rad, ang) => [.5 + rad * Math.cos(ang) / aspect, .5 + rad * Math.sin(ang)];
+    if (kind === 'circle') {
+      // true five-tone radial: a centre dot plus four rings, each one ring-step wide, so neighbours hand off evenly
+      const reach = Math.hypot(aspect / 2, .5), step = reach / 4;
+      add({ x: .5, y: .5, sx: step, sy: step, pt: 0, falloff: 1 });
+      for (let k = 1; k <= 4; k++) add({ x: .5, y: .5, shape: 5, sx: step * k, sy: step * k, round: 1 / k, pt: k / 4, falloff: 1 });
+    } else if (kind === 'linear' || kind === 'horizon' || kind === 'diagonal') {
+      // five bands from edge to edge, each as wide as the gap to the next: a smooth straight gradient
+      const n = 5;
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        if (kind === 'linear') add({ x: t, y: .5, shape: 2, rot: Math.PI / 2, sx: 1, sy: aspect / (n - 1), pt: t, falloff: 1 });
+        else if (kind === 'horizon') add({ x: .5, y: t, shape: 2, rot: 0, sx: 1, sy: 1 / (n - 1), pt: t, falloff: 1 });
+        else { const ang = Math.atan2(1, aspect); add({ x: t, y: t, shape: 2, rot: ang + Math.PI / 2, sx: 1, sy: Math.hypot(aspect, 1) / (n - 1), pt: t, falloff: 1 }); }
+      }
+    } else if (kind === 'corners') {
+      [[0, 0, 0], [1, 0, .33], [1, 1, .66], [0, 1, 1]].forEach(([x, y, t]) => add({ x, y, sx: .8, sy: .8, pt: t, falloff: 1.2 }));
+      add({ x: .5, y: .5, sx: .32, sy: .32, pt: .5, falloff: 1.5 });
+    } else if (kind === 'spotlight') {
+      add({ x: .5, y: .45, sx: .5, sy: .45, pt: 1, falloff: 1.05 });
+      [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([x, y]) => add({ x, y, sx: .7, sy: .7, pt: 0, falloff: 1.2 }));
+      [[.5, 0], [1, .5], [.5, 1], [0, .5]].forEach(([x, y]) => add({ x, y, sx: .42, sy: .42, pt: .45, falloff: 1.4 }));
+    } else if (kind === 'aurora') {
+      [[.24, .16, .15], [.42, -.1, .4], [.58, .2, .7], [.76, -.06, 1]].forEach(([y, rot, t]) => add({ x: .5 + R(-.08, .08), y, shape: 2, rot, sx: 1, sy: .12, pt: t, falloff: 1.7 }));
+      add({ x: .5, y: .95, sx: 1.1, sy: .35, pt: 0, falloff: 1.2 });
+    } else if (kind === 'conic') {
+      // round the wheel and back, so the last colour meets the first smoothly
+      [0, .33, .66, 1, .66, .33].forEach((t, j) => { const [x, y] = at(.36, -Math.PI / 2 + j * Math.PI / 3); add({ x, y, sx: .42, sy: .42, pt: t, falloff: 1.2 }); });
+      add({ x: .5, y: .5, sx: .18, sy: .18, pt: .5, falloff: 1.8 });
+    }
+    d.points = pts;
+  }
   function layoutPoints(d, kind, r = Math.random, count) {
+    if (STYLE_KINDS.includes(kind)) { styleLayout(d, kind, r); return; }
     const A = d.palette.anchors, n = count ? clamp(count, 2, 16) : clamp(A.length + 1, 4, 7), aspect = d.w / d.h, pts = [];
     const R = (a, b) => a + (b - a) * r();
     const ts = Array.from({ length: n }, (_, i) => i / (n - 1));
@@ -308,21 +355,36 @@ const GLAPP = (() => {
     return d;
   }
   // Builds a built-in preset at the current canvas size. The seed fixes the layout, so it looks the same every time.
-  function builtinDoc(b) {
-    const d = defaultDoc();
-    Object.assign(d, { name: b.name, seed: b.seed, w: doc.w, h: doc.h, motion: JSON.parse(JSON.stringify(doc.motion)), colorMode: 'palette' });
+  function builtinDoc(b, o = {}) {
+    const d = defaultDoc(), seed = o.seed != null ? o.seed : b.seed;
+    Object.assign(d, { name: b.name, seed, w: o.w || doc.w, h: o.h || doc.h, motion: JSON.parse(JSON.stringify(doc.motion)), colorMode: 'palette' });
     d.harmony.on = false;
     const row = (GL_PALETTE_DATA[b.src] || []).find(r => r[0] === b.pal);
     if (row) Object.assign(d.palette, { name: row[0], source: SRC_NAMES[b.src], angle: row[1], anchors: GL_PAL.fromHexes(row[2].split(' ')), dark: true, flow: 0 });
-    const r = M.mulberry32(b.seed);
+    const r = M.mulberry32(seed);
     layoutPoints(d, b.layout, r);
-    d.points.forEach(p => { p.id = 'b' + b.seed + '_' + p.slot; });
+    d.points.forEach(p => { p.id = 'b' + seed + '_' + p.slot; });
     applyPalette(d); d.bg = paletteBackdrop(d);
-    d.blendPow = 2.2; d.contrast = 1.06; d.vignette = b.vig != null ? b.vig : .25;
+    d.blendPow = b.blend || 2.2; d.contrast = 1.06; d.vignette = b.vig != null ? b.vig : .25;
     if (b.blur) d.blur = { on: true, amount: b.blur };
     if (b.grain) { d.grain = Object.assign({}, d.grain, GRAIN_PRESETS[b.grain], { on: true, preset: b.grain }); delete d.grain.name; }
     if (b.glow) d.glow = Object.assign({}, d.glow, { on: true, intensity: b.glow });
     if (b.bands) d.bands = { on: true, steps: b.bands };
+    return d;
+  }
+
+  // A new document from a mesh choice ({kind:"builtin", b} or {kind:"preset", state}), optionally recoloured by a palette item
+  function meshDoc(m, pal, w, hh, seed) {
+    let d;
+    if (m.kind === 'builtin') d = builtinDoc(m.b, { w, h: hh, seed: seed != null ? seed : m.b.seed });
+    else { d = normalize(JSON.parse(JSON.stringify(m.state))); d.w = w; d.h = hh; if (seed != null) d.seed = seed; }
+    if (pal) {
+      d.colorMode = 'palette'; d.harmony.on = false;
+      Object.assign(d.palette, { name: pal.name, source: pal.source, angle: pal.angle, anchors: itemAnchors(pal), dark: true, interp: pal.interp === 'linear' ? 'linear' : 'smooth' });
+      if (d.points.some(p => p.pt == null)) d.points.forEach((p, i) => { p.pt = d.points.length > 1 ? i / (d.points.length - 1) : 0; });
+      applyPalette(d); d.bg = paletteBackdrop(d);
+    }
+    d.name = 'Untitled';
     return d;
   }
 
@@ -379,7 +441,7 @@ const GLAPP = (() => {
   const prefs = Object.assign({ theme: null, accent: 0, accentHex: null, ws: 'studio', mode: 'still', tab: 'colour', launched: false, vecStyle: 'editable', vecPreview: false, open: {} }, store.get('gradientLab.ui.v2') || {});
   const ui = {
     mode: ['still', 'motion', 'vector'].includes(prefs.mode) ? prefs.mode : 'still', tab: prefs.tab, sel: null, zoom: 1, panX: 0, panY: 0,
-    open: Object.assign({ colsource: true, point: true }, prefs.open2 || {}), makerView: prefs.makerView === 'bars' ? 'bars' : 'gradient', mkTab: prefs.mkTab || 'graph', mkRule: 'custom', mkSpread: .08, bw: 1, bh: 1, fit: 1, time: 0, playing: false, drawing: null, focus: false, vecStyle: prefs.vecStyle, vecPreview: prefs.vecPreview
+    open: Object.assign({ colsource: true, point: true }, prefs.open2 || {}), makerView: prefs.makerView === 'gradient' ? 'gradient' : 'bars', mkTab: prefs.mkTab || 'wheel', mkRule: 'custom', mkSpread: .08, bw: 1, bh: 1, fit: 1, time: 0, playing: false, drawing: null, focus: false, vecStyle: prefs.vecStyle, vecPreview: prefs.vecPreview
   };
   let doc = normalize(store.get('gradientlab.session.v4') || roll(1024, null));
   if (!doc.points.length) doc = roll(1024, doc);
@@ -396,10 +458,19 @@ const GLAPP = (() => {
     redoStack = []; committed = cur; updateUndo();
     clearTimeout(saveTimer); saveTimer = setTimeout(() => {
       if (!store.set('gradientlab.session.v4', doc) && !saveWarned) { saveWarned = true; toast('Autosave is off: this browser is not letting the app use storage.', 'warn'); }
+      saveProject();
     }, 250);
   }
-  function undo() { if (!undoStack.length) return; redoStack.push(committed); committed = undoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); }
-  function redo() { if (!redoStack.length) return; undoStack.push(committed); committed = redoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); }
+  /* Project files: each project autosaves as you work; the main menu lists them */
+  const projectName = () => ((prefs.projectType === 'palette' ? doc.palette.name : doc.name) || 'Untitled').trim();
+  function saveProject() {
+    if (!prefs.currentProject) return Promise.resolve();
+    return PROJ.put({ id: prefs.currentProject, type: prefs.projectType === 'palette' ? 'palette' : 'gradient', name: projectName(), openedAt: Date.now(), state: JSON.parse(JSON.stringify(doc)) }).catch(() => { });
+  }
+  function flushProject() { clearTimeout(saveTimer); store.set('gradientlab.session.v4', doc); return saveProject(); }
+  function startProject(type) { prefs.currentProject = 'p' + Date.now().toString(36) + uid(); prefs.projectType = type; savePrefs(); }
+  function undo() { if (!undoStack.length) return; redoStack.push(committed); committed = undoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); saveProject(); }
+  function redo() { if (!redoStack.length) return; undoStack.push(committed); committed = redoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); saveProject(); }
   function updateUndo() { $('#btnUndo').disabled = !undoStack.length; $('#btnRedo').disabled = !redoStack.length; }
   function loadDoc(d, keepSel) {
     doc = normalize(d);
@@ -892,6 +963,7 @@ const GLAPP = (() => {
     else {
       const i = doc.points.indexOf(p), extra = [];
       if (p.shape === 1) extra.push(slider({ label: 'Corner', min: 0, max: 1, get: () => p.round, set: v => p.round = v }));
+      if (p.shape === 5) extra.push(slider({ label: 'Ring width', min: .02, max: 1.5, step: .01, get: () => p.round, set: v => p.round = v }));
       if (p.shape === 3) extra.push(slider({ label: 'Sides', min: 3, max: 12, step: 1, get: () => p.sides, set: v => p.sides = v }), slider({ label: 'Star', min: 0, max: .95, get: () => p.star, set: v => p.star = v }));
       if (p.shape === 4) extra.push(h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: startDraw }, 'Draw shape'), h('button', { class: 'btn sm', onclick: () => { p.custom = { closed: false, verts: [] }; changed(true); commit(); } }, 'Reset shape')),
         TIP(p.custom.closed ? 'Drag a vertex to move it. Double-click an edge to add a vertex.' : 'Click on the canvas to drop up to 16 vertices. Enter closes the shape, Esc cancels, Backspace removes the last one.'));
@@ -1347,6 +1419,27 @@ const GLAPP = (() => {
       h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Mood')), moods)];
   }
 
+  function openExportPop(anchor) {
+    const steps = pickSeg([[5, '5'], [7, '7'], [9, '9'], [13, '13']], makerSteps, v => { makerSteps = +v; });
+    openPop(anchor, [sec('Export swatches', TIP('Exports this many evenly spaced colours from the palette. ASE files load straight into Illustrator and Photoshop swatches.'),
+      h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Steps'), steps),
+      h('div', { class: 'mk-exp' }, ...[['png', 'PNG'], ['svg', 'SVG'], ['ase', 'Adobe .ase'], ['json', 'JSON'], ['css', 'Copy CSS'], ['hex', 'Copy hex']].map(([k, l]) => h('button', { class: 'btn sm', onclick: () => exportSwatches(k) }, l))))], 'pop-export');
+  }
+  // Save project: name it and save now (projects also autosave); it shows on the main menu
+  function openSavePop(anchor) {
+    const inp = h('input', { class: 'txt', value: projectName(), 'aria-label': 'Project name', spellcheck: 'false' });
+    const save = async () => {
+      const nm = inp.value.trim().slice(0, 80) || 'Untitled';
+      if (prefs.projectType === 'palette') doc.palette.name = nm; else doc.name = nm;
+      commit(); await flushProject(); closePop(); refreshLeft();
+      if (makerOpen) renderMakerPage();
+      toast(`Saved “${nm}”. It’s under Recent projects on the main menu.`);
+    };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') save(); });
+    openPop(anchor, [sec('Save project', TIP('Projects also save automatically as you work. Give this one a name so it’s easy to find under Recent projects on the main menu.'),
+      inp, h('button', { class: 'btn primary', onclick: save }, 'Save'))], 'pop-save');
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  }
   function renderMakerPage() {
     if (!makerOpen) return;
     const page = $('#makerPage'), P = doc.palette;
@@ -1362,13 +1455,19 @@ const GLAPP = (() => {
       setMine([{ name: nm, anchors: P.anchors.map(a => ({ l: +a.l.toFixed(4), c: +a.c.toFixed(4), h: +a.h.toFixed(2) })), angle: P.angle == null ? 90 : P.angle, interp: P.interp, at: Date.now() }, ...getMine().filter(m => m.name !== nm)].slice(0, 300));
       toast(`Saved “${nm}” to My palettes.`); renderMakerPage();
     };
+    const exportBtn = h('button', { class: 'btn', title: 'Export swatches', 'aria-haspopup': 'dialog', onclick: e => openExportPop(e.currentTarget), html: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Export</span>' });
+    const sideBtn = h('button', { class: 'btn ghost icon-btn' + (prefs.mkSideClosed ? '' : ' on'), title: 'Show or hide the palette libraries', 'aria-label': 'Show or hide the palette libraries', 'aria-pressed': String(!prefs.mkSideClosed), html: '<svg class=\"i\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M9 4v16\"/></svg>',
+      onclick: () => { prefs.mkSideClosed = !prefs.mkSideClosed; savePrefs(); page.querySelector('.mk-body').classList.toggle('side-closed', !!prefs.mkSideClosed); sideBtn.classList.toggle('on', !prefs.mkSideClosed); sideBtn.setAttribute('aria-pressed', String(!prefs.mkSideClosed)); } });
     const top = h('header', { class: 'mk-top' },
       h('button', { class: 'btn mk-back', title: 'Back to the main menu', onclick: () => openWelcome(), html: '<span class="logo"></span><span>Main menu</span>' }),
-      h('div', { class: 'mk-title' }, h('span', { class: 'logo' }), h('b', {}, 'Palette Maker')),
+      sideBtn,
+      h('div', { class: 'mk-title' }, h('b', {}, 'Palette Maker')),
       name, h('span', { class: 'spacer' }),
+      exportBtn,
       h('button', { class: 'btn ghost', disabled: !undoStack.length ? true : null, onclick: undo, 'aria-label': 'Undo', title: 'Undo (⌘Z)', html: '<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>' }),
       h('button', { class: 'btn ghost', disabled: !redoStack.length ? true : null, onclick: redo, 'aria-label': 'Redo', title: 'Redo (⇧⌘Z)', html: '<svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>' }),
-      h('button', { class: 'btn primary', onclick: save }, 'Save to My palettes'));
+      h('button', { class: 'btn', title: 'Keep this palette in your Palettes, under Mine', onclick: save }, 'Add to My palettes'),
+      h('button', { class: 'btn primary', title: 'Save this project (name it first)', onclick: e => openSavePop(e.currentTarget), html: '<svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg><span>Save</span>' }));
     // sidebar: libraries + export
     const list = h('div', { class: 'mk-list' });
     const srcSel = h('select', { class: 'sel-ctl', 'aria-label': 'Palette library' }, Object.entries(SRC_LABEL).map(([k, l]) => h('option', { value: k }, l)));
@@ -1397,14 +1496,11 @@ const GLAPP = (() => {
     fillList();
     const stepsSeg = pickSeg([[5, '5'], [7, '7'], [9, '9'], [13, '13']], makerSteps, v => { makerSteps = +v; renderMakerPage(); });
     const side = h('aside', { class: 'mk-side' },
-      h('div', { class: 'mk-side-sec mk-lib' }, h('div', { class: 'sec-title' }, 'Palette libraries', qtip('Click a palette to load it into the maker. Star it to keep it in Favourites.')), srcSel, search, list),
-      h('div', { class: 'mk-side-sec' }, h('div', { class: 'sec-title' }, 'Export swatches', qtip('Exports the stepped colours shown under the preview. ASE files load straight into Illustrator and Photoshop swatches.')),
-        h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Steps'), stepsSeg),
-        h('div', { class: 'mk-exp' }, ...[['png', 'PNG'], ['svg', 'SVG'], ['ase', 'Adobe .ase'], ['json', 'JSON'], ['css', 'Copy CSS'], ['hex', 'Copy hex']].map(([k, l]) => h('button', { class: 'btn sm', onclick: () => exportSwatches(k) }, l)))));
+      h('div', { class: 'mk-side-sec mk-lib' }, h('div', { class: 'sec-title' }, 'Palette libraries', qtip('Click a palette to load it into the maker. Star it to keep it in Favourites.')), srcSel, search, list));
     // main preview
     // one bar per keyframe; Bars view swaps the space: bars grow up, the gradient shrinks to a strip on top
     const keyHex = P.anchors.map(a => M.lchToHex(a.l, a.c, M.wrapHue(a.h)));
-    const main = h('main', { class: 'mk-main' + (ui.makerView === 'bars' ? ' bars' : '') },
+    const main = h('main', { class: 'mk-main' + (ui.makerView !== 'gradient' ? ' bars' : '') },
       h('div', { class: 'mk-stage' }, h('div', { class: 'mk-big', style: `background:${GL_PAL.css(P.anchors, 90, 32, lin)}` }),
       h('div', { class: 'mk-stepbar' }, ...keyHex.map((hx, i) => h('button', { class: 'mk-stepcell' + (i === ui.kf ? ' sel' : ''), style: `background:${hx};color:${M.hexToLch(hx).L > .64 ? '#16161c' : '#ffffff'}`, title: `Keyframe ${i + 1}: copy ${hx}`, onclick: () => copyText(hx, `Copied ${hx}`) },
         h('span', { class: 'mk-cellnum' }, String(i + 1)), h('span', { class: 'mk-cellhex' }, hx))))),
@@ -1418,7 +1514,7 @@ const GLAPP = (() => {
       h('span', { class: 'mono', title: 'Keyframes' }, String(n)),
       h('button', { class: 'btn sm ghost icon-btn', 'aria-label': 'More keyframes', disabled: n >= 8 ? true : null, onclick: () => setCount(n + 1) }, '+'));
     const CW = 380, CH = 130;
-    const viewSeg = pickSeg([['gradient', 'Gradient'], ['bars', 'Bars']], ui.makerView === 'bars' ? 'bars' : 'gradient', v => {
+    const viewSeg = pickSeg([['bars', 'Bars'], ['gradient', 'Gradient']], ui.makerView === 'gradient' ? 'gradient' : 'bars', v => {
       ui.makerView = v; prefs.makerView = v; savePrefs();
       main.classList.toggle('bars', v === 'bars');   // class change only, so the swap animates
     });
@@ -1433,8 +1529,8 @@ const GLAPP = (() => {
         if (swBtns[i]) swBtns[i].style.background = hx;
       });
     });
-    const tab = ['graph', 'wheel', 'picker'].includes(ui.mkTab) ? ui.mkTab : 'graph';
-    const tabSeg = pickSeg([['graph', 'Graph'], ['wheel', 'Wheel'], ['picker', 'Picker']], tab, v => { ui.mkTab = v; prefs.mkTab = v; savePrefs(); renderMakerPage(); });
+    const tab = ['graph', 'wheel', 'picker'].includes(ui.mkTab) ? ui.mkTab : 'wheel';
+    const tabSeg = pickSeg([['wheel', 'Wheel'], ['graph', 'Graph'], ['picker', 'Picker']], tab, v => { ui.mkTab = v; prefs.mkTab = v; savePrefs(); renderMakerPage(); });
     let tabCards;
     if (tab === 'graph') {
       tabCards = [
@@ -1480,7 +1576,7 @@ const GLAPP = (() => {
         h('button', { class: 'btn', title: 'Flip the palette end to end', onclick: () => { P.anchors.reverse(); makerEdit(); commit(); changed(true); } }, 'Reverse'),
         qtip('Graph: drag the dots on the curves. Wheel: drag the colours around the wheel, or pick a rule. Picker: choose one colour and set it exactly. Locks keep a channel as it is when you press Random.')));
     page.innerHTML = '';
-    page.append(top, h('div', { class: 'mk-body' }, side, main, ctrl));
+    page.append(top, h('div', { class: 'mk-body' + (prefs.mkSideClosed ? ' side-closed' : '') }, side, main, ctrl));
     makerLive = live; live = saved;
     const nl = page.querySelector('.mk-side .mk-list'); if (nl) nl.scrollTop = keep.side;
     page.querySelector('.mk-ctrl').scrollTop = keep.ctrl;
@@ -1653,6 +1749,7 @@ const GLAPP = (() => {
   $('#btnSettings').onclick = e => openSettings(e.currentTarget);
   $('#btnTheme').onclick = toggleTheme;
   $('#btnHome').onclick = () => openWelcome();
+  $('#btnSave').onclick = e => openSavePop(e.currentTarget);
   $('#btnExport').onclick = () => GL_EXPORT.open();
   $('#btnSide').onclick = () => {
     if (matchMedia('(max-width: 860px)').matches) { $('#app').classList.toggle('left-open'); return; }
@@ -1894,53 +1991,76 @@ const GLAPP = (() => {
     const seedIn = h('input', { class: 'txt mono wl-seed', inputmode: 'numeric', placeholder: 'Random', 'aria-label': 'Seed' });
     // visual palette picker: strips you can see, by library, with search
     let chosen = null, src = getFavs().length ? 'favs' : 'webgradients', q = '';
-    const palNow = h('span', { class: 'wl-now' }, 'Blank canvas');
+    const palNow = h('span', { class: 'wl-now' }, 'Mesh colours');
     const grid = h('div', { class: 'wl-pals' });
     const srcSel = h('select', { class: 'sel-ctl', 'aria-label': 'Palette library' }, ...Object.entries(SRC_LABEL).map(([k, l]) => h('option', { value: k }, l)));
     srcSel.value = src;
     const search = h('input', { class: 'txt', type: 'search', placeholder: 'Search palettes', 'aria-label': 'Search palettes' });
     const fill = () => {
       grid.innerHTML = '';
-      const none = h('button', { class: 'wl-pal none' + (chosen ? '' : ' sel'), 'aria-pressed': String(!chosen), onclick: () => { chosen = null; fill(); } },
-        h('span', { class: 'wl-pal-strip' }, seedIn.value.trim() ? 'Seed colours' : 'Blank'), h('span', { class: 'wl-pal-name' }, 'No palette'));
+      const none = h('button', { class: 'wl-pal none' + (chosen ? '' : ' sel'), 'aria-pressed': String(!chosen), onclick: () => { chosen = null; fill(); fillMesh(); } },
+        h('span', { class: 'wl-pal-strip' }, 'Mesh colours'), h('span', { class: 'wl-pal-name' }, 'No palette'));
       grid.append(none);
       const items = paletteList(src).filter(it => !q || it.name.toLowerCase().includes(q));
       items.slice(0, 300).forEach(it => {
         const on = chosen && chosen.name === it.name && chosen.source === it.source;
-        grid.append(h('button', { class: 'wl-pal' + (on ? ' sel' : ''), 'aria-pressed': String(!!on), title: `${it.name} · ${it.source}`, onclick: () => { chosen = it; fill(); } },
+        grid.append(h('button', { class: 'wl-pal' + (on ? ' sel' : ''), 'aria-pressed': String(!!on), title: `${it.name} · ${it.source}`, onclick: () => { chosen = it; fill(); fillMesh(); } },
           h('span', { class: 'wl-pal-strip', style: `background:${it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90, 12, it.interp === 'linear')}` }),
           h('span', { class: 'wl-pal-name' }, it.name)));
       });
       if (!items.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, src === 'favs' ? 'No favourites yet. Star palettes in the Palettes browser to see them here.' : src === 'mine' ? 'No saved palettes yet. Make one in the Palette Maker.' : 'No palettes match.'));
-      palNow.textContent = chosen ? chosen.name : (seedIn.value.trim() ? 'Seed colours' : 'Blank canvas');
+      palNow.textContent = chosen ? chosen.name : 'Mesh colours';
     };
     srcSel.onchange = () => { src = srcSel.value; fill(); grid.scrollTop = 0; };
     search.oninput = () => { q = search.value.trim().toLowerCase(); fill(); };
-    seedIn.oninput = () => { if (!chosen) fill(); };
     fill();
+    // mesh picker: gradient styles (Circle is the default), Blank, and More… for the whole Mesh Library
+    const styles = BUILTINS.filter(b => b.style);
+    let mesh = { kind: 'builtin', b: styles[0], name: styles[0].name };
+    const meshGrid = h('div', { class: 'wl-meshes' }), meshNow = h('span', { class: 'wl-now' }, mesh.name);
+    const thumbCache = new Map();
+    const meshThumb = m => {
+      const key = m.name + '|' + (chosen ? chosen.source + chosen.name : '-');
+      if (!thumbCache.has(key)) { let t = null; try { t = GL_EXPORT.thumb(meshDoc(m, chosen, 1600, 900)); } catch { } thumbCache.set(key, t); }
+      return thumbCache.get(key);
+    };
+    const same = (a, b) => a.kind === b.kind && a.name === b.name;
+    function fillMesh() {
+      meshGrid.innerHTML = '';
+      const opts = styles.map(b => ({ kind: 'builtin', b, name: b.name }));
+      if (mesh.kind !== 'blank' && !opts.some(o => same(o, mesh))) opts.push(mesh);   // a mesh picked from More…
+      opts.forEach(m => { const t = meshThumb(m), on = same(m, mesh);
+        meshGrid.append(h('button', { class: 'wl-mesh' + (on ? ' sel' : ''), 'aria-pressed': String(on), title: m.name, onclick: () => { mesh = m; meshNow.textContent = m.name; fillMesh(); } },
+          h('span', { class: 'wl-mesh-img', style: t ? `background-image:url(${t})` : '' }), h('span', { class: 'wl-pal-name' }, m.name))); });
+      const blankOn = mesh.kind === 'blank';
+      meshGrid.append(h('button', { class: 'wl-mesh blank' + (blankOn ? ' sel' : ''), 'aria-pressed': String(blankOn), onclick: () => { mesh = { kind: 'blank', name: 'Blank' }; meshNow.textContent = 'Blank canvas'; fillMesh(); } },
+        h('span', { class: 'wl-mesh-img' }, 'Blank'), h('span', { class: 'wl-pal-name' }, 'Blank canvas')));
+      meshGrid.append(h('button', { class: 'wl-mesh more', onclick: () => openLibrary({ pick: m => { mesh = m; meshNow.textContent = m.name; fillMesh(); } }) },
+        h('span', { class: 'wl-mesh-img' }, 'More…'), h('span', { class: 'wl-pal-name' }, 'Mesh Library')));
+    }
+    fillMesh();
     const create = () => {
       const [w, hh] = pick;
       if (!(w >= 64 && w <= 12000 && hh >= 64 && hh <= 12000)) { toast('Width and height must be between 64 and 12000 px.'); sizeSec.open = true; return; }
       const sv = seedIn.value.trim();
       if (sv && !/^\d+$/.test(sv)) { toast('A seed is a whole number, like 1024. Leave it empty for a random one.'); seedIn.focus(); return; }
-      const seed = sv ? +sv : 1 + Math.floor(Math.random() * 99998);
-      const base = Object.assign(defaultDoc(), { w, h: hh, name: 'Untitled' });
+      const seed = sv ? +sv : null;
       let d, blank = false;
-      if (chosen) {
-        base.colorMode = 'palette'; base.harmony.on = false;
-        Object.assign(base.palette, { name: chosen.name, source: chosen.source, angle: chosen.angle, anchors: itemAnchors(chosen), dark: true, interp: chosen.interp === 'linear' ? 'linear' : 'smooth' });
-        d = roll(seed, base);
-      } else if (sv) d = roll(seed, base);
-      else { d = base; d.seed = seed; d.points = []; blank = true; }
+      if (mesh.kind === 'blank') {
+        d = Object.assign(defaultDoc(), { w, h: hh, name: 'Untitled', seed: seed != null ? seed : 1 + Math.floor(Math.random() * 99998) }); d.points = []; blank = true;
+        if (chosen) { d.colorMode = 'palette'; d.harmony.on = false; Object.assign(d.palette, { name: chosen.name, source: chosen.source, angle: chosen.angle, anchors: itemAnchors(chosen), dark: true, interp: chosen.interp === 'linear' ? 'linear' : 'smooth' }); d.bg = paletteBackdrop(d); }
+      } else d = meshDoc(mesh, chosen, w, hh, seed);
       const it = chosen;
+      flushProject(); startProject('gradient');           // keep the old project file, start a new one
       closeWelcome(); loadDoc(d); fitView();
-      toast(blank ? 'Blank canvas. Double-click it, or press + in Layers, to add points.' : it ? `New gradient in “${it.name}”. Shuffle keeps this palette.` : `New gradient from seed ${seed}.`);
+      toast(blank ? 'Blank canvas. Double-click it, or press + in Layers, to add points.' : `New ${mesh.name} gradient${it ? ` in “${it.name}”` : ''}.`);
     };
     seedIn.addEventListener('keydown', e => { if (e.key === 'Enter') create(); });
     const settings = h('div', { class: 'wl-settings', 'aria-hidden': 'true' }, h('div', { class: 'wl-settings-inner' },
       h('div', { class: 'wl-head' }, h('div', { class: 'wl-sec-title' }, 'Project settings'), h('span', { class: 'grow' }),
         h('label', { class: 'wl-seedrow' }, h('span', { class: 'glabel' }, 'Seed'), seedIn, qtip('Have a seed number from before? Type it to get the same gradient again. Leave it empty for a random one.'))),
       sizeSec,
+      h('div', { class: 'wl-sec' }, h('div', { class: 'wl-palhead' }, h('span', { class: 'glabel' }, 'Mesh'), meshNow, qtip('The layout of the gradient. Circle is a classic five-tone radial. More… opens the whole Mesh Library.')), meshGrid),
       h('div', { class: 'wl-sec' },
         h('div', { class: 'wl-palhead' }, h('span', { class: 'glabel' }, 'Palette'), palNow, h('span', { class: 'grow' }), srcSel, search),
         grid),
@@ -1951,7 +2071,13 @@ const GLAPP = (() => {
       h('span', { class: 'wl-prev', style: thumb ? `background-image:url(${thumb})` : `background:${GL_PAL.css(doc.palette.anchors, 135, 12)}` }),
       h('span', { class: 'wl-txt' }, h('b', {}, 'Gradient Maker')));
     const barHex = GL_PAL.steps(doc.palette.anchors, 6, doc.palette.interp === 'linear');
-    const palCard = h('button', { class: 'wl-choice', onclick: () => { closeWelcome(); openMaker(); } },
+    const palCard = h('button', { class: 'wl-choice', onclick: () => {
+      flushProject(); startProject('palette');            // a new palette project file
+      const base = Object.assign(defaultDoc(), { w: doc.w, h: doc.h, name: 'Untitled', colorMode: 'palette' });
+      base.harmony.on = false; Object.assign(base.palette, { name: 'Untitled palette', source: 'Palette maker' });
+      const d = roll(1 + Math.floor(Math.random() * 99998), base);
+      closeWelcome(); loadDoc(d); fitView(); openMaker();
+    } },
       h('span', { class: 'wl-prev wl-bars' }, ...barHex.map(hx => h('i', { style: `background:${hx}` }))),
       h('span', { class: 'wl-txt' }, h('b', {}, 'Palette Maker')));
     function choose(on) {
@@ -1967,8 +2093,62 @@ const GLAPP = (() => {
       h('div', { class: 'wl-choices' }, gradCard, palCard),
       settings,
       h('div', { class: 'wl-links' },
-        hasWork ? h('button', { class: 'btn ghost', onclick: closeWelcome }, `Continue “${doc.name}”`) : null,
-        h('button', { class: 'btn ghost', onclick: () => { closeWelcome(); openLibrary(); } }, 'Mesh Library'))));
+        hasWork ? h('button', { class: 'btn ghost', onclick: continueProject }, `Continue “${projectName()}”`) : null,
+        h('button', { class: 'btn ghost', onclick: () => { closeWelcome(); openLibrary(); } }, 'Mesh Library')),
+      recentProjects()));
+  }
+  function continueProject() { closeWelcome(); if (prefs.projectType === 'palette') openMaker(); saveProject(); }
+  // Recent projects: name, type, last opened. Newest first, five rows tall, scrolls for more.
+  function fmtWhen(ts) {
+    const d = new Date(ts), now = new Date(), day = 864e5;
+    const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (ts >= startToday) return `Today, ${t}`;
+    if (ts >= startToday - day) return `Yesterday, ${t}`;
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  }
+  function projectStrip(st) {
+    try {
+      if (st.colorMode === 'palette' && st.palette && st.palette.anchors) return GL_PAL.css(st.palette.anchors, 90, 10, st.palette.interp === 'linear');
+      const hx = (st.points || []).map(p => M.lchToHex(p.L, p.C, M.wrapHue(p.H)));
+      if (!hx.length) return null;
+      return hx.length === 1 ? hx[0] : `linear-gradient(90deg in oklch, ${hx.join(', ')})`;
+    } catch { return null; }
+  }
+  function recentProjects() {
+    const rows = h('div', { class: 'wl-rows', role: 'list' });
+    const box = h('section', { class: 'wl-recent', hidden: true },
+      h('div', { class: 'wl-recent-head' }, h('span', {}, 'Recent projects'), h('span', {}, 'Type'), h('span', {}, 'Last opened')),
+      rows);
+    const open = async rec => {
+      if (rec.id === prefs.currentProject) { continueProject(); return; }
+      await flushProject();
+      const full = await PROJ.get(rec.id).catch(() => null);
+      if (!full || !full.state) { toast('That project could not be opened.', 'warn'); return; }
+      prefs.currentProject = full.id; prefs.projectType = full.type === 'palette' ? 'palette' : 'gradient'; savePrefs();
+      closeWelcome(); loadDoc(full.state); fitView();
+      if (prefs.projectType === 'palette') openMaker();
+      saveProject(); toast(`Opened “${full.name}”.`);
+    };
+    const fill = list => {
+      rows.innerHTML = '';
+      list.sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)).forEach(rec => {
+        const cur = rec.id === prefs.currentProject, bg = projectStrip(rec.state || {});
+        const del = cur ? null : h('button', { class: 'wl-del', title: 'Delete this project', 'aria-label': `Delete ${rec.name}`, html: '×', onclick: async e => {
+          e.stopPropagation();
+          if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = 'Delete?'; setTimeout(() => { if (del.isConnected) { del.classList.remove('armed'); del.textContent = '×'; } }, 2500); return; }
+          await PROJ.del(rec.id).catch(() => { }); toast(`Deleted “${rec.name}”.`); refresh();
+        } });
+        rows.append(h('div', { class: 'wl-row' + (cur ? ' cur' : ''), role: 'listitem', tabindex: 0, title: `Open ${rec.name}`, onclick: () => open(rec), onkeydown: e => { if (e.target === e.currentTarget && e.key === 'Enter') open(rec); } },
+          h('span', { class: 'wl-row-name' }, h('span', { class: 'wl-row-strip' + (bg ? '' : ' blank'), style: bg ? `background:${bg}` : '' }), h('b', {}, rec.name || 'Untitled'), cur ? h('span', { class: 'tag' }, 'current') : null),
+          h('span', { class: 'wl-type ' + rec.type }, rec.type === 'palette' ? 'Palette Maker' : 'Gradient Maker'),
+          h('span', { class: 'wl-when' }, fmtWhen(rec.openedAt || Date.now())), del));
+      });
+      box.hidden = !list.length;
+    };
+    const refresh = () => PROJ.all().then(fill).catch(() => { box.hidden = true; });
+    refresh();
+    return box;
   }
   function closeWelcome() {
     const el = $('#welcome'); if (!welcomeOpen) return;
@@ -2109,18 +2289,27 @@ const GLAPP = (() => {
   }
 
   /* ── Library (IndexedDB) ── */
-  const LIB = (() => {
+  /* IndexedDB: "presets" = Mesh Library, "projects" = your project files */
+  const IDB = (() => {
     let dbp = null;
-    const db = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('gradientlab', 1); r.onupgradeneeded = () => r.result.createObjectStore('presets', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
-    const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('presets', mode), s = t.objectStore('presets'), q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
-    return { all: () => tx('readonly', s => s.getAll()), put: p => tx('readwrite', s => s.put(p)), del: id => tx('readwrite', s => s.delete(id)) };
+    const db = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('gradientlab', 2);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('presets')) d.createObjectStore('presets', { keyPath: 'id' }); if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('Storage is busy in another tab.'));
+    }));
+    const tx = (store, mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction(store, mode), st = t.objectStore(store), q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+    const api = store => ({ all: () => tx(store, 'readonly', st => st.getAll()), get: id => tx(store, 'readonly', st => st.get(id)), put: p => tx(store, 'readwrite', st => st.put(p)), del: id => tx(store, 'readwrite', st => st.delete(id)) });
+    return { presets: api('presets'), projects: api('projects') };
   })();
+  const LIB = IDB.presets, PROJ = IDB.projects;
   const builtinThumbs = {};
-  async function openLibrary() {
+  // opts.pick(choice): choose a mesh for the main menu instead of loading it
+  async function openLibrary(opts = {}) {
+    const pick = opts.pick || null;
     const grid = h('div', { class: 'lib-grid' });
     const nameIn = h('input', { class: 'txt', placeholder: 'Name this gradient', value: doc.name !== 'Untitled' ? doc.name : '', 'aria-label': 'Preset name' });
     const m = openModal({
-      title: 'Mesh Library', tip: 'Mesh presets: the built-in ones are made from the colour palettes, and Save current keeps yours here.', body: [h('div', { class: 'row' }, nameIn, h('button', { class: 'btn primary', style: 'flex:none', onclick: saveCurrent }, 'Save current')), grid],
+      title: pick ? 'Choose a mesh' : 'Mesh Library', tip: 'Gradient styles are classic layouts any palette can recolour. Mesh presets are made from the colour palettes. Save current keeps yours here.', body: [pick ? null : h('div', { class: 'row' }, nameIn, h('button', { class: 'btn primary', style: 'flex:none', onclick: saveCurrent }, 'Save current')), grid],
       foot: [h('button', { class: 'btn', onclick: () => $('#fileImport').click() }, 'Import .json'), h('button', { class: 'btn', onclick: exportJson }, 'Export .json'), h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => { m.close(); openWelcome(); } }, 'Start screen…')]
     });
     libModal = { m, refresh };
@@ -2138,9 +2327,14 @@ const GLAPP = (() => {
     async function refresh() {
       grid.innerHTML = '';
       let user = []; try { user = (await LIB.all()).sort((a, b) => (b.at || 0) - (a.at || 0)); } catch { toast('The library could not open browser storage.', 'warn'); }
-      const items = [...user, ...BUILTINS.map(b => ({ id: `b:${b.name}:${doc.w}x${doc.h}`, name: b.name, builtin: true, b }))];
+      const bi = b => ({ id: `b:${b.name}:${doc.w}x${doc.h}`, name: b.name, builtin: true, b });
+      // order: gradient styles, then your saved meshes, then the palette-based presets
+      const items = [...BUILTINS.filter(b => b.style).map(bi), ...user, ...BUILTINS.filter(b => !b.style).map(bi)];
       items.forEach((it, i) => {
-        if (it.builtin && (i === 0 || !items[i - 1].builtin)) grid.append(h('div', { class: 'glabel', style: 'grid-column:1/-1;margin-top:6px' }, `Built-in · ${BUILTINS.length} made from the colour palettes`));
+        if (!it.builtin && (i === 0 || items[i - 1].builtin)) grid.append(h('div', { class: 'glabel', style: 'grid-column:1/-1;margin-top:6px' }, 'Your meshes'));
+        if (it.builtin && !it.b.style && !user.length && items[i - 1] && items[i - 1].b && items[i - 1].b.style && !pick) grid.append(h('div', { class: 'glabel', style: 'grid-column:1/-1;margin-top:6px' }, 'Your meshes'), h('div', { class: 'empty', style: 'grid-column:1/-1' }, 'Your saved meshes show up here. Name the current one above and press Save current.'));
+        if (it.builtin && it.b.style && (i === 0 || !items[i - 1].builtin)) grid.append(h('div', { class: 'glabel', style: 'grid-column:1/-1;margin-top:6px' }, `Gradient styles · ${BUILTINS.filter(b => b.style).length}`));
+        if (it.builtin && !it.b.style && (i === 0 || !items[i - 1].builtin || items[i - 1].b.style)) grid.append(h('div', { class: 'glabel', style: 'grid-column:1/-1;margin-top:6px' }, `Mesh presets · ${BUILTINS.filter(b => !b.style).length} made from the colour palettes`));
         if (it.builtin && !builtinThumbs[it.id]) builtinThumbs[it.id] = GL_EXPORT.thumb(builtinDoc(it.b));
         const thumb = it.builtin ? builtinThumbs[it.id] : it.thumb;
         const card = h('div', { class: 'lib-card', role: 'button', tabindex: 0, 'aria-label': 'Load ' + it.name, title: it.builtin ? `${it.b.pal} · ${SRC_NAMES[it.b.src]}` : it.name },
@@ -2148,11 +2342,14 @@ const GLAPP = (() => {
           h('div', { class: 'meta' }, h('b', {}, it.name), it.builtin ? h('span', { class: 'tag' }, 'built-in') : null),
           it.builtin ? h('div', { class: 'lib-sub' }, `${it.b.pal} · ${SRC_NAMES[it.b.src]}`) : null,
           it.builtin ? null : h('button', { class: 'x', 'aria-label': 'Delete ' + it.name, html: '×', onclick: async e => { e.stopPropagation(); await LIB.del(it.id); toast(`Deleted “${it.name}”.`); refresh(); } }));
-        const load = () => { loadDoc(it.builtin ? builtinDoc(it.b) : it.state); fitView(); m.close(); toast(`Loaded “${it.name}”. Undo brings back what you had.`); };
+        const load = () => {
+          if (pick) { m.close(); pick(it.builtin ? { kind: 'builtin', b: it.b, name: it.name } : { kind: 'preset', state: it.state, name: it.name }); return; }
+          loadDoc(it.builtin ? builtinDoc(it.b) : it.state); fitView(); m.close(); toast(`Loaded “${it.name}”. Undo brings back what you had.`);
+        };
         card.addEventListener('click', load); card.addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
         grid.append(card);
       });
-      if (!user.length) grid.prepend(h('div', { class: 'empty', style: 'grid-column:1/-1' }, 'Your saved gradients show up here. Name the current one above and press Save current.'));
+
     }
     refresh();
   }
@@ -2235,7 +2432,8 @@ const GLAPP = (() => {
   refreshAll();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
   window.addEventListener('resize', () => { closePop(); placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
-  setTimeout(openWelcome, 0); // the welcome screen opens on every launch
+  if (!prefs.currentProject) startProject('gradient');
+  saveProject().then(() => setTimeout(openWelcome, 0)); // the main menu opens on every launch
 
   return {
     get doc() { return doc; }, ui, M, h, frameFor, normalize, openModal, toast, SIZES, LED_SIZES, BLENDS, SHAPES, localOutline,

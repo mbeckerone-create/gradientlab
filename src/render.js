@@ -94,6 +94,7 @@ const GL_RENDER = (() => {
     }
     else if (shape == 2) d = abs(q.y);
     else if (shape == 3) d = polyD(q, t2.z, t2.w);
+    else if (shape == 5) d = abs(length(q) - 1.0) / max(t2.y, 0.01);
     else {
       int n = int(t5.w + 0.5);
       d = n >= 3 ? 1.0 + sdPoly(q, i, n)/max(t4.w, 0.05) : 1e3;

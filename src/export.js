@@ -246,6 +246,7 @@ const GL_EXPORT = (() => {
     const useCustom = p.shape === 4 && p.custom.verts.length >= 3;
     const shape = p.shape === 4 && !useCustom ? 0 : p.shape;
     if (shape === 0) return `<ellipse cx="0" cy="0" rx="${f2(rx)}" ry="${f2(ry)}" ${attrs}/>`;
+    if (shape === 5) { const k = 1 + p.round; return `<ellipse cx="0" cy="0" rx="${f2(rx * k)}" ry="${f2(ry * k)}" ${attrs}/>`; }
     if (shape === 1) return `<rect x="${f2(-rx)}" y="${f2(-ry)}" width="${f2(2 * rx)}" height="${f2(2 * ry)}" rx="${f2(p.round * Math.min(rx, ry))}" ${attrs}/>`;
     if (shape === 2) { const L = 4 * Math.max(W, H); return `<rect x="${-L}" y="${f2(-ry)}" width="${2 * L}" height="${f2(2 * ry)}" ${attrs}/>`; }
     const pts = A.localOutline(p).map(q => f2(q[0] * rx) + ',' + f2(q[1] * ry)).join(' ');
@@ -276,6 +277,14 @@ const GL_EXPORT = (() => {
       const blend = BLEND_CSS[p.blend];
       const open = `<g id="${lname}" transform="${tr}"${blend !== 'normal' ? ` style="mix-blend-mode:${blend}"` : ''}>`;
       const realShape = p.shape === 4 && p.custom.verts.length < 3 ? 0 : p.shape;
+      if (realShape === 5 && p.fill !== 1) {
+        // ring: a radial gradient out to radius (1 + width); alpha peaks on the ring and fades both ways
+        const w = Math.max(p.round, .01), k = 1 + w, colorAt = p.fill === 2 ? t => mixHex(p, sharpen(p, t)) : () => M.lchToHex(p.L, p.C, p.H);
+        const st = Array.from({ length: 4 * N + 1 }, (_, j) => { const off = j / (4 * N), dd = Math.abs(off * k - 1) / w; return `<stop offset="${off.toFixed(4)}" stop-color="${colorAt(Math.min(1, dd))}" stop-opacity="${alphaAt(dd).toFixed(4)}"/>`; }).join('');
+        defs.push(`<radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="scale(${f2(rx * k)} ${f2(ry * k)})">${st}</radialGradient>`);
+        layers.push(open + shapeMarkup(p, W, H, `fill="url(#${id}g)"`) + '</g>');
+        return;
+      }
       if ((realShape === 0 || band) && p.fill !== 1) {
         // exact: one gradient carries both colour and falloff
         const colorAt = p.fill === 2 ? t => mixHex(p, sharpen(p, t)) : () => M.lchToHex(p.L, p.C, p.H);
