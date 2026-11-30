@@ -14,7 +14,7 @@ The version lives in `VERSION`. `bash build.sh` stamps it into the app, which sh
   - **Move (V):** drag points and grips, as before.
   - **Hand (H):** pan from anywhere, even on top of a point. The middle mouse button pans with any tool.
   - **Gradient (G):** press where the new point's centre goes and drag to size it. Shift keeps it round; Band takes its angle and width from the drag; a click without dragging makes a medium point.
-    - Press and hold the button, right-click it or click it again for the shape list: Ellipse, Box, Band, Polygon, Ring and Pen.
+    - One click picks the tool. Press and hold it, right-click it or click it again while it's active, and the shape list drops down below it: Ellipse, Box, Band, Polygon, Ring and Pen.
     - Pen starts a custom shape where you click. Keep clicking to add corners, then press Enter to close the shape.
   - **Transform (T):** a box around every point. Drag inside to move them all, drag a handle to scale from the opposite side (corners keep proportions unless you hold Shift), or drag the round handle to rotate (Shift snaps to 15°).
   - **Warp pins (W):** turns on Warp in pin mode. Click to drop a pin and drag it to push the gradient.

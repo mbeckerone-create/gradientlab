@@ -746,6 +746,7 @@ const GLAPP = (() => {
     [2, 'Band', '<path d="M3 8.5h18M3 15.5h18"/>'], [3, 'Polygon', '<path d="m12 3.5 8 5.8-3 9.2H7l-3-9.2z"/>'], [5, 'Ring', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>'],
     [4, 'Pen (custom shape)', '<path d="M4 20 6 14 16 4l4 4-10 10z"/><path d="m14 6 4 4"/>']];
   ui.tool = 'move'; ui.shapeTool = 0;
+  let shapeHoldT = null, shapeHeld = false;
   const svgI = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
   function setTool(t) {
     if (ui.drawing && t !== 'shape') cancelDraw();
@@ -757,6 +758,8 @@ const GLAPP = (() => {
     renderToolbar(); drawOverlay();
   }
   function shapeFlyout(anchor) {
+    // always drop down from the live button (the toolbar may have been redrawn since the press)
+    anchor = $('#toolbar [data-t="shape"]') || anchor;
     const item = ([v, label, icon]) => h('button', { class: 'menu-item tool-item' + (ui.shapeTool === v ? ' on' : ''), role: 'menuitemradio', 'aria-checked': String(ui.shapeTool === v), onclick: () => { closePop(); ui.shapeTool = v; setTool('shape'); } },
       h('span', { class: 'ti', html: svgI(icon) }), h('span', {}, label));
     openPop(anchor, [h('div', { class: 'menu', role: 'menu', 'aria-label': 'Gradient shape' }, h('div', { class: 'menu-label' }, 'Draw a gradient point'), ...SHAPE_TOOLS.map(item))]);
@@ -764,18 +767,25 @@ const GLAPP = (() => {
   function renderToolbar() {
     const bar = $('#toolbar'); bar.innerHTML = '';
     const btn = (t, label, key, icon, extra) => {
-      const b = h('button', { class: 'tool' + (ui.tool === t ? ' on' : ''), 'aria-pressed': String(ui.tool === t), title: `${label} (${key})`, 'aria-label': `${label} (${key})`, html: svgI(icon) + (extra || '') });
+      const b = h('button', { class: 'tool' + (ui.tool === t ? ' on' : ''), 'data-t': t, 'aria-pressed': String(ui.tool === t), title: `${label} (${key})`, 'aria-label': `${label} (${key})`, html: svgI(icon) + (extra || '') });
       b.addEventListener('click', () => setTool(t));
       return b;
     };
     const cur = SHAPE_TOOLS.find(s => s[0] === ui.shapeTool) || SHAPE_TOOLS[0];
     const shapeBtn = btn('shape', `Gradient: ${cur[1]}`, 'G', cur[2], '<i class="tool-more"></i>');
-    // click picks the tool; press and hold (or right-click, or the little corner) opens the shape list
-    let holdT = null, held = false;
-    shapeBtn.addEventListener('pointerdown', e => { held = false; holdT = setTimeout(() => { held = true; shapeFlyout(shapeBtn); }, 380); });
-    ['pointerup', 'pointerleave'].forEach(ev => shapeBtn.addEventListener(ev, () => clearTimeout(holdT)));
-    shapeBtn.addEventListener('click', e => { if (held) { e.stopImmediatePropagation(); held = false; return; } if (e.target.closest('.tool-more') || ui.tool === 'shape') { e.stopImmediatePropagation(); setTool('shape'); shapeFlyout(shapeBtn); } }, true);
-    shapeBtn.addEventListener('contextmenu', e => { e.preventDefault(); shapeFlyout(shapeBtn); });
+    // a click picks the tool; press and hold, right-click, or a second click drops down the shape list
+    shapeBtn.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      shapeHeld = false; clearTimeout(shapeHoldT);
+      shapeHoldT = setTimeout(() => { shapeHeld = true; shapeFlyout(shapeBtn); }, 380);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => shapeBtn.addEventListener(ev, () => clearTimeout(shapeHoldT)));
+    // clicking it again while it's already the active tool also drops the list down
+    shapeBtn.addEventListener('click', e => {
+      if (shapeHeld) { e.stopImmediatePropagation(); e.preventDefault(); shapeHeld = false; return; }
+      if (ui.tool === 'shape') { e.stopImmediatePropagation(); e.preventDefault(); if (pop) closePop(); else shapeFlyout(shapeBtn); }
+    }, true);
+    shapeBtn.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(shapeHoldT); shapeFlyout(shapeBtn); });
     bar.append(btn('move', 'Move', 'V', TOOL_ICONS.move), btn('hand', 'Hand', 'H', TOOL_ICONS.hand), h('span', { class: 'tool-sep' }), shapeBtn,
       btn('transform', 'Transform all points', 'T', TOOL_ICONS.transform), btn('pins', 'Warp pins', 'W', TOOL_ICONS.pins), h('span', { class: 'tool-sep' }), btn('zoom', 'Zoom', 'Z', TOOL_ICONS.zoom));
   }
