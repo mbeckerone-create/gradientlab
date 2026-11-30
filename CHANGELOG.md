@@ -8,6 +8,19 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.14.0 · 2026-11-30
+
+- **Output window:** the new **Output** button (top right) opens a clean live copy of the canvas, with no handles or panels.
+  - It follows every edit and plays Motion loops in step with the editor.
+  - Drag it to a projector and double-click for full screen. The cursor and hint hide when the mouse rests.
+  - A green dot on the Output button shows when an output is connected.
+- **Gradient Lab for Mac (desktop app)** with native **NDI output**, for ProPresenter and anything else that takes NDI:
+  - **Output › Start NDI** sends the canvas as an NDI source called "Gradient Lab". You can pick the name, 720p, 1080p, 4K or the canvas size, and 24 to 60 fps.
+  - A hidden backdrop sends an **alpha channel**, so the gradient can sit over other content.
+  - The Output menu shows the sending status and how many receivers are watching, and the Output button's dot turns red while NDI is on.
+  - It comes as a .dmg installer and checks GitHub for newer versions when it opens.
+  - Build it with `bash tools/desktop.sh dist`. See `desktop/README.md` for how desktop updates work and `desktop/INSTALL.md` for the install steps.
+
 ## 1.13.0 · 2026-11-30
 
 - **Canvas tabs** above the canvas, like documents in Photoshop:

@@ -1,3 +1,6 @@
 .DS_Store
 *.tmp
 .claude/settings.local.json
+desktop/node_modules/
+desktop/dist/
+desktop/app/

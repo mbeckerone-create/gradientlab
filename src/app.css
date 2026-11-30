@@ -846,3 +846,19 @@ body.resizing-v #layerList { transition: none; }
 .variant-btn span { font-size: 12px; }
 .arrange-row { flex-wrap: wrap; }
 .arrange-row .btn { flex: 1 1 30%; }
+
+/* ── Output window (index.html?output) and the Output button ── */
+html.output-mode, html.output-mode body { background: #000; margin: 0; height: 100%; overflow: hidden; }
+html.output-mode #app, html.output-mode .welcome, html.output-mode .maker { display: none !important; }
+.output-page { display: grid; place-items: center; cursor: default; }
+.output-page.idle { cursor: none; }
+.output-page .out-canvas { display: block; grid-area: 1 / 1; }
+.output-page .out-msg { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #8a8a95; font: 14px/1.4 Geist, system-ui, sans-serif; text-align: center; padding: 24px; }
+.output-page .out-msg b { color: #e8e8ee; font-weight: 600; font-size: 16px; }
+.output-page .out-hud { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(20, 20, 26, .78); color: #d8d8e0; font: 12px Geist, system-ui, sans-serif; pointer-events: none; transition: opacity .6s; }
+.output-page.idle .out-hud, :fullscreen .out-hud { opacity: 0; }
+#btnOutput { position: relative; }
+#btnOutput .out-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #3ecf8e; box-shadow: 0 0 0 2px var(--s1); }
+#btnOutput.ndi-on .out-dot { background: #ff5a5f; }
+.pop.pop-output { width: 300px; }
+.pop .ndi-status.on { color: #3ecf8e; }

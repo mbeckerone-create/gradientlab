@@ -498,7 +498,7 @@ const GLAPP = (() => {
         const hs = m.hueSwing * Math.sin(phi + q.c) + (m.hueCycle ? 360 * t / m.loop : 0);
         H += hs; H2 += hs;
       }
-      const drawing = ui.drawing && ui.drawing.id === p.id;
+      const drawing = !GL_OUTPUT && ui.drawing && ui.drawing.id === p.id;
       const useCustom = p.shape === 4 && p.custom.verts.length >= 3 && (p.custom.closed || drawing);
       return {
         x, y, sx, sy, rot, falloff: p.falloff, opacity, on: p.on,
@@ -519,6 +519,9 @@ const GLAPP = (() => {
       floor: mo ? m.floor : 0, grain: d.grain, grainSeed: mo && m.grainMove ? Math.floor(t * m.grainFps) : 0
     };
   }
+
+  // The Output window needs only the maths above (normalize, frameFor), not the editor
+  if (GL_OUTPUT) return { output: true, frameFor, normalize, h };
 
   /* ── State ── */
   const prefs = Object.assign({ theme: null, accent: 0, accentHex: null, ws: 'studio', mode: 'still', tab: 'colour', launched: false, vecStyle: 'editable', vecPreview: false, open: {} }, store.get('gradientLab.ui.v2') || {});
@@ -602,6 +605,85 @@ const GLAPP = (() => {
     if (view.width !== w || view.height !== hh) { view.width = w; view.height = hh; }
     try { R.render(frameFor(ui.previewDoc || doc, ui.time, { motion: ui.mode === 'motion' }), w, hh); }
     catch (e) { console.error(e); }
+    outNote();
+  }
+
+  /* ── Output: a clean live feed for screens, capture and NDI ──
+     Output windows (and the desktop app's NDI sender) listen on a BroadcastChannel. They say hello and
+     ping every second; while one is listening, the editor sends the doc whenever it changes, plus the
+     play clock, so the output can run the animation itself between messages. */
+  const outBus = 'BroadcastChannel' in window ? new BroadcastChannel('gradientlab-output') : null;
+  let outSeen = 0, outDoc = '', outKey = '', outClock = 0;
+  const outLive = () => Date.now() - outSeen < 3500;
+  if (outBus) outBus.onmessage = e => {
+    const m = e.data || {};
+    if (m.type !== 'hello' && m.type !== 'ping') return;
+    const fresh = m.type === 'hello' || !outLive();
+    outSeen = Date.now(); outDot();
+    if (fresh) outNote(true);
+  };
+  function outNote(force) {
+    if (!outBus || !outLive()) return;
+    const motion = ui.mode === 'motion', playing = motion && ui.playing, now = Date.now();
+    const s = JSON.stringify(doc), key = motion + '|' + playing + '|' + (playing ? '' : ui.time.toFixed(4));
+    if (!force && s === outDoc && key === outKey && !(playing && now - outClock > 1000)) return;
+    const msg = { type: 'state', motion, playing, time: ui.time, at: now };
+    if (force || s !== outDoc) msg.doc = s;
+    outDoc = s; outKey = key; outClock = now;
+    outBus.postMessage(msg);
+  }
+  function outDot() { const d = $('#btnOutput .out-dot'); if (d) d.hidden = !outLive(); }
+  setInterval(outDot, 2000);
+  function openOutputWindow() {
+    const D = window.glDesktop;
+    if (D && D.openOutput) { D.openOutput(); return; }
+    const w = window.open(location.pathname + '?output', 'gradientlab-output', 'popup,width=960,height=540');
+    if (!w) toast('The browser blocked the output window. Allow pop-ups for this site, then try again.', 'warn');
+  }
+  let ndiPaint = null, ndiState = { on: false };
+  if (window.glDesktop && window.glDesktop.onNdiStatus) window.glDesktop.onNdiStatus(s => { ndiState = s || { on: false }; const b = $('#btnOutput'); if (b) b.classList.toggle('ndi-on', !!ndiState.on); if (ndiPaint) ndiPaint(ndiState); });
+  // Output › Start NDI in the desktop menu starts with the last settings used
+  if (window.glDesktop && window.glDesktop.onNdiStartRequest) window.glDesktop.onNdiStartRequest(() => window.glDesktop.ndiStart(Object.assign({ name: 'Gradient Lab', res: '1080', fps: 30 }, prefs.ndi || {})));
+  function openOutputPop(anchor) {
+    anchor = anchor && anchor.isConnected ? anchor : $('#btnOutput');
+    const D = window.glDesktop;
+    const parts = [
+      h('div', { class: 'psec' }, h('div', { class: 'proj-head' }, 'Output')),
+      sec('Output window',
+        h('button', { class: 'btn sm', onclick: () => { closePop(); openOutputWindow(); } }, 'Open output window'),
+        h('div', { class: 'hint' }, outLive() ? 'An output is open and following this canvas.' : 'No output is open.'),
+        TIP('A clean copy of the canvas with no handles or panels. It follows your edits and playback live. Drag it to a projector and double-click it for full screen', D ? '.' : ', or capture it with NDI Scan Converter (free in NDI Tools).'))
+    ];
+    if (D && D.ndiStart) {
+      const N = Object.assign({ name: 'Gradient Lab', res: '1080', fps: 30 }, prefs.ndi || {});
+      const nameIn = h('input', { class: 'txt', value: N.name, 'aria-label': 'NDI source name', spellcheck: 'false', maxlength: 60 });
+      nameIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameIn.blur(); });
+      const resSel = h('select', { class: 'sel-ctl', 'aria-label': 'NDI resolution' }, [['720', 'HD 720p'], ['1080', 'Full HD 1080p'], ['2160', '4K UHD 2160p'], ['canvas', 'Canvas size']].map(([v, l]) => h('option', { value: v }, l)));
+      const fpsSel = h('select', { class: 'sel-ctl', 'aria-label': 'NDI frame rate' }, [24, 25, 30, 50, 60].map(v => h('option', { value: v }, v + ' fps')));
+      resSel.value = N.res; fpsSel.value = String(N.fps);
+      const go = h('button', { class: 'btn sm primary' });
+      const status = h('div', { class: 'hint ndi-status' });
+      const save = () => { N.name = nameIn.value.trim() || 'Gradient Lab'; N.res = resSel.value; N.fps = +fpsSel.value; prefs.ndi = Object.assign({}, N); savePrefs(); };
+      ndiPaint = s => {
+        if (!go.isConnected) { ndiPaint = null; return; }
+        go.textContent = s.on ? 'Stop NDI' : 'Start NDI'; go.classList.toggle('primary', !s.on);
+        status.classList.toggle('on', !!s.on);
+        status.textContent = s.error ? 'NDI problem: ' + s.error
+          : s.on ? `Sending “${s.name}” · ${s.w ? s.w + '×' + s.h + ' · ' : ''}${s.fps} fps · ${s.receivers ? s.receivers + (s.receivers === 1 ? ' receiver' : ' receivers') : 'no receivers yet'}`
+          : 'Not sending.';
+      };
+      go.onclick = () => { save(); if (ndiState.on) D.ndiStop(); else D.ndiStart(Object.assign({}, N)); };
+      [nameIn, resSel, fpsSel].forEach(el => el.addEventListener('change', () => { save(); if (ndiState.on) D.ndiStart(Object.assign({}, N)); }));
+      parts.push(sec('NDI',
+        h('div', { class: 'field' }, h('label', {}, 'Source name'), nameIn),
+        h('div', { class: 'row' }, resSel, fpsSel),
+        go, status,
+        TIP('Sends the canvas as an NDI source on your network, with transparency when the backdrop is off. In ProPresenter, add it as a live video input. The sender keeps running when this menu is closed.')));
+    } else {
+      parts.push(sec('NDI', h('div', { class: 'hint' }, 'Native NDI is in the Gradient Lab desktop app. In the browser, open the output window and capture it with NDI Scan Converter.')));
+    }
+    openPop(anchor, parts, 'pop-output');
+    if (ndiPaint) ndiPaint(ndiState);   // paint once the menu is on the page
   }
 
   /* ── Board layout, zoom, pan ── */
@@ -2144,6 +2226,7 @@ const GLAPP = (() => {
   $('#btnHome').onclick = () => openWelcome();
   $('#btnSave').onclick = e => openSavePop(e.currentTarget);
   $('#btnExport').onclick = () => GL_EXPORT.open();
+  $('#btnOutput').onclick = e => { if (pop && pop.classList.contains('pop-output')) closePop(); else openOutputPop(e.currentTarget); };
   $('#btnSide').onclick = () => {
     if (matchMedia('(max-width: 860px)').matches) { $('#app').classList.toggle('left-open'); return; }
     setWorkspace(prefs.ws === 'immersive' ? 'studio' : 'immersive');
@@ -2373,7 +2456,7 @@ const GLAPP = (() => {
     const b = $('#btnPlay'); b.setAttribute('aria-label', on ? 'Pause' : 'Play');
     b.querySelector('.ic-play').classList.toggle('ic-out', on); b.querySelector('.ic-pause').classList.toggle('ic-out', !on);
     if (!on) applyPose();
-    drawOverlay();
+    drawOverlay(); outNote();
     if (on) { lastT = performance.now(); requestAnimationFrame(tick); }
   }
   function tick(now) {

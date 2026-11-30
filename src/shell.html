@@ -34,6 +34,7 @@
     <button id="btnLibrary" class="btn" title="Mesh Library: mesh presets"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Mesh Library</span></button>
     <button id="btnTheme" class="btn ghost icon-btn" title="Switch between dark and light" aria-label="Switch between dark and light"></button>
     <button id="btnSettings" class="btn ghost icon-btn" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button id="btnOutput" class="btn" title="Output: a clean live feed for a screen, capture or NDI"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="lbl">Output</span><span class="out-dot" hidden></span></button>
     <button id="btnExport" class="btn primary" title="Export (E)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lbl">Export</span></button>
   </header>
 
@@ -91,6 +92,9 @@
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
 const GL_VERSION = '__GL_VERSION__', GL_BUILT = '__GL_BUILT__';
+// ?output opens the clean Output window (no editor), used for screens, capture and NDI
+const GL_OUTPUT = new URLSearchParams(location.search).has('output');
+if (GL_OUTPUT) document.documentElement.classList.add('output-mode');
 </script>
 <script>
 //@include src/color.js
@@ -109,6 +113,9 @@ const GL_VERSION = '__GL_VERSION__', GL_BUILT = '__GL_BUILT__';
 </script>
 <script>
 //@include src/export.js
+</script>
+<script>
+//@include src/output.js
 </script>
 </body>
 </html>

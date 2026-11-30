@@ -8,6 +8,10 @@ Mesh-gradient studio with three modes: **Still** (photo), **Motion** (seamless L
 
 **Offline:** double-click `index.html` to open it in Chrome. Everything is in that one file.
 
+**Desktop app (Mac, with NDI output):** see [desktop/README.md](desktop/README.md). Build the installer with `bash tools/desktop.sh dist`.
+
+**Output window:** the Output button opens `index.html?output`, a clean live copy of the canvas for a projector or screen capture.
+
 Saved work lives in the browser per address, so the online copy and the local file each keep their own autosave and Library. Use Library › Export .json / Import to move presets between them.
 
 - Stills and SVG export work offline.
@@ -51,6 +55,8 @@ bash build.sh
 | `src/render.js` | WebGL2 renderer: gradient, warp, blur, glow, composite, grain |
 | `src/app.js` | Document model, generator, harmony, canvas tools, inspector, library |
 | `src/export.js` | Image, video (WebCodecs + mp4-muxer/webm-muxer) and SVG export |
+| `src/output.js` | The Output window (`index.html?output`) and the desktop app's NDI frame source |
+| `desktop/` | The Mac desktop app (Electron, native NDI) and its installer settings |
 
 ## Versions
 
