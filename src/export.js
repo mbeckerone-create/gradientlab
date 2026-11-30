@@ -159,10 +159,9 @@ const GL_EXPORT = (() => {
     let cancel = false, running = false;
     const cancelBtn = h('button', { class: 'btn', onclick: () => { if (running) cancel = true; else m.close(); } }, 'Cancel');
     const m = A.openModal({
-      title: 'Export video loop',
+      title: 'Export video loop', tip: 'Frames are rendered one at a time at full size, so the result is smooth no matter how fast this computer is. The loop is seamless: the last frame leads straight back into the first.',
       body: [field('Format', fmtSeg), note, field('Size', sizeSeg), custIn,
-        h('div', { class: 'row' }, field('Frame rate', fpsSel), field('Loops', loopsIn)), brRow, field('File name', name), info, bar,
-        h('div', { class: 'hint' }, 'Frames are rendered one at a time at full size, so the result is smooth no matter how fast this computer is. The loop is seamless: the last frame leads straight back into the first.')],
+        h('div', { class: 'row' }, field('Frame rate', fpsSel), field('Loops', loopsIn)), brRow, field('File name', name), info, bar,],
       foot: [h('button', { class: 'btn ghost', onclick: () => { m.close(); openStill(); } }, 'Save this frame as an image'), h('span', { class: 'grow' }), status, cancelBtn, go],
       onClose: () => { if (running && !finished) cancel = true; }
     });
@@ -332,9 +331,8 @@ const GL_EXPORT = (() => {
     const stSeg = segPick([['editable', 'Editable layers'], ['exact', 'Exact + editable'], ['outlines', 'Outlines only']], style, v => { style = v; A.ui.vecStyle = v; upd(); });
     const go = h('button', { class: 'btn primary' }, 'Save SVG');
     const m = A.openModal({
-      title: 'Export for Illustrator', narrow: true,
-      body: [field('Style', stSeg), exactRow, field('File name', name), info,
-        h('div', { class: 'hint' }, 'Open the .svg in Illustrator with File › Open. Each colour point arrives as its own named group, with its gradient editable in the Gradient panel. Save As .ai from there if you want a native file.')],
+      title: 'Export for Illustrator', narrow: true, tip: 'Open the .svg in Illustrator with File › Open. Each colour point arrives as its own named group, with its gradient editable in the Gradient panel. Save As .ai from there if you want a native file.',
+      body: [field('Style', stSeg), exactRow, field('File name', name), info],
       foot: [h('button', { class: 'btn ghost', onclick: () => { m.close(); openStill(); } }, 'Export an image instead'), h('span', { class: 'grow' }), status, go]
     });
     upd();

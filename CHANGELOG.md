@@ -8,6 +8,26 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.5.0 · 2026-11-29
+
+Works through `design/gradient-lab-todo.md`.
+
+- **Point settings moved to the Layers panel.** Click a layer and the panel below shows that point: Shape and Blend Mode as inline drop-down rows, the shape's own options, and Transform, which starts closed. The Point tab is gone, so the right panel is Colour and Effects, plus Motion or Vector in those modes.
+- **Canvas row lines up with the layers:** same swatch size, name aligned, and "BG" in the number column.
+- **Points slider** under Arrange points (1–16). Pressing an arrangement presets it. Sliding right after an arrangement re-arranges at the new count; otherwise it adds or removes points.
+- **Info blocks became "?" icons** across the app. Hover or focus one to read its text; tap it on touch screens.
+- **Mix section removed.** Blend moved to Arrange points in the Layers panel, and Contrast moved into Global colour, which is now collapsible and starts closed.
+- **Colour tab reordered:**
+  - Colour source, then a point picker (‹ Point 3 of 7 ›), then a collapsible Colour section (Solid, Linear or Radial).
+  - The colour, lightness, chroma and hue settings sit in a Settings sub-section that starts closed.
+  - Palette is collapsible.
+  - In Wheel mode the Wheel comes first, then Colour rule and Mood.
+- **Palette Maker is now its own full-screen page,** opened from the Palettes menu, the Colour tab or Project Settings, with a back button to Gradient Lab.
+  - Wide layout modelled on Grabient's editor.
+  - A sidebar with every palette library, searchable and with favourites.
+  - Swatch export: PNG, SVG, Adobe .ase, JSON, Copy CSS and Copy hex, at 5–13 steps.
+- **Top bar:** Shuffle removed (it's in Project Settings, and R still works). The menu button now reads "Project Settings".
+
 ## 1.4.0 · 2026-11-29
 
 - New Palette tab: a palette maker in the style of Grabient's editor.
