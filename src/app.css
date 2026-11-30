@@ -193,6 +193,45 @@ input[type=range].rng.custom-track { --track: var(--ct); }
 .card-opt[aria-pressed="true"] .dot { border: 4px solid var(--accent); }
 .size-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 
+/* colour wheel rules + moods (Adobe Color style). Chip r 8 / border 1 / pad 6 → pad is over half, inner caps at 4 */
+.rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rule-chip { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: var(--r-ctl); border: var(--b) solid var(--line); background: var(--s1); color: var(--fg2); text-align: left; transition: border-color var(--t) var(--ease), background var(--t) var(--ease); min-width: 0; }
+.rule-chip:hover { border-color: var(--line2); color: var(--fg); }
+.rule-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
+.rule-chip .mini { display: flex; height: 18px; border-radius: 4px; overflow: hidden; }
+.rule-chip .mini i { flex: 1; }
+.rule-name { font-size: 11.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moods { display: flex; flex-wrap: wrap; gap: 6px; }
+.mood-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 4px; border-radius: 999px; border: var(--b) solid var(--line); background: var(--s1); color: var(--fg2); font-size: 12px; }
+.mood-chip:hover { border-color: var(--line2); color: var(--fg); }
+.mood-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
+.mood-chip i { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line2) inset; }
+.swrow { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.swatch-b { width: 30px; height: 30px; border-radius: var(--r-ctl); border: 2px solid transparent; box-shadow: 0 0 0 1px var(--line2) inset; padding: 0; }
+.swatch-b.sel { border-color: var(--fg); }
+/* palette strip */
+.pal-head { display: flex; align-items: center; gap: 8px; }
+.pal-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pal-title b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pstrip { position: relative; padding: 14px 9px 22px; }
+.pbar { height: 34px; border-radius: var(--r-ctl); box-shadow: 0 0 0 1px var(--line2) inset; }
+.pkfs, .ppts { position: absolute; left: 9px; right: 9px; height: 18px; }
+.pkfs { top: 0; }
+.ppts { bottom: 0; touch-action: none; }
+.pkf { position: absolute; top: 0; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; border: 2px solid var(--s2); box-shadow: 0 0 0 1px var(--line2), 0 1px 3px rgb(0 0 0 / .4); padding: 0; cursor: pointer; }
+.pkf.sel { border-color: var(--fg); transform: scale(1.15); }
+.ppt { position: absolute; top: 0; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px var(--font); color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / .8); box-shadow: 0 0 0 1.5px rgb(255 255 255 / .85), 0 1px 3px rgb(0 0 0 / .5); cursor: ew-resize; user-select: none; }
+.ppt.sel { box-shadow: 0 0 0 2px var(--accent), 0 1px 3px rgb(0 0 0 / .5); z-index: 1; }
+/* palette browser */
+.pal-opts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pal-opts .seg { flex: 1; min-width: 260px; }
+.pal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pal-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px; border: var(--b) solid var(--line); background: var(--s2); text-align: left; min-width: 0; }
+.pal-card:hover { border-color: var(--line2); }
+.pal-card:focus-visible { outline: 2px solid var(--accent); }
+.pal-strip { height: 52px; border-radius: 7px; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; }
+.pal-name { font-size: 12px; color: var(--fg2); padding: 0 2px 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* ── Stage ── */
 .stage { grid-area: stage; position: relative; overflow: hidden; border-radius: var(--r); background:
   radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 1.5px) 0 0 / 20px 20px, var(--s0); border: var(--b) solid var(--line); touch-action: none; }

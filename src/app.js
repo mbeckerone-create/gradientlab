@@ -37,16 +37,28 @@ const GLAPP = (() => {
     cloud: { name: 'Soft cloud', amount: .13, size: 13.0, rough: .75, color: 0, resp: .30, bite: 0 },
     heavy: { name: 'Heavy print', amount: .20, size: 4.5, rough: .45, color: 0, resp: .95, bite: .60 }
   };
+  // Colour-wheel rules, in Adobe Color's order. Offsets are hue turns per slot; s = spread.
   const HARM = {
     analogous: { name: 'Analogous', off: s => [0, s, -s, 2 * s, -2 * s, 3 * s, -3 * s, 4 * s] },
-    complementary: { name: 'Complementary', off: s => [0, .5, s, .5 + s, -s, .5 - s, 2 * s, .5 + 2 * s] },
-    split: { name: 'Split complement', off: s => [0, .5 + s, .5 - s, s, -s, .5, 2 * s, -2 * s] },
+    mono: { name: 'Monochromatic', off: () => [0] },
     triad: { name: 'Triad', off: s => [0, 1 / 3, 2 / 3, s, 1 / 3 + s, 2 / 3 + s, -s, 1 / 3 - s] },
-    tetrad: { name: 'Tetrad', off: s => [0, .25, .5, .75, s, .25 + s, .5 + s, .75 + s] },
+    complementary: { name: 'Complementary', off: s => [0, .5, s, .5 + s, -s, .5 - s, 2 * s, .5 + 2 * s] },
+    split: { name: 'Split complementary', off: s => [0, .5 + s, .5 - s, s, -s, .5, 2 * s, -2 * s] },
+    square: { name: 'Square', off: s => [0, .25, .5, .75, s, .25 + s, .5 + s, .75 + s] },
     compound: { name: 'Compound', off: s => [0, s, .5 + s, .5 + 2 * s, -s, .5, 2 * s, .5 - s] },
     shades: { name: 'Shades', off: () => [0] },
-    mono: { name: 'Monochrome', off: () => [0] }
+    custom: { name: 'Custom', off: null }
   };
+  // Moods set lightness + chroma per slot (like Adobe Color's Colorful / Bright / Muted / Deep / Dark)
+  const MOODS = {
+    colorful: ['Colourful', [[.72, .19], [.55, .18], [.8, .16], [.48, .19], [.66, .2]]],
+    bright: ['Bright', [[.8, .19], [.74, .2], [.85, .17], [.7, .2], [.78, .19]]],
+    muted: ['Muted', [[.62, .06], [.52, .07], [.7, .05], [.46, .06], [.58, .07]]],
+    deep: ['Deep', [[.42, .17], [.35, .16], [.5, .17], [.3, .14], [.46, .16]]],
+    dark: ['Dark', [[.27, .09], [.2, .08], [.33, .1], [.16, .06], [.3, .09]]],
+    pastel: ['Pastel', [[.88, .07], [.84, .08], [.92, .06], [.8, .09], [.86, .07]]]
+  };
+  const DEFAULT_ANCHORS = [{ l: .22, c: .09, h: 300 }, { l: .45, c: .19, h: 340 }, { l: .68, c: .17, h: 390 }, { l: .86, c: .11, h: 440 }];
   const BUILTINS = [
     { name: 'Dusk Field', seed: 8321, fx: ['blur', 'grain'] },
     { name: 'Ember Wash', seed: 14417, fx: ['blur', 'glow', 'grain'] },
@@ -72,7 +84,9 @@ const GLAPP = (() => {
       randomizeEffects: false,
       warp: { on: false, mode: 'grid', gridLines: 4, gridPoints: gridFor(4), pins: [], pinRadius: .18, pinStrength: 1 },
       adj: { h: 0, s: 1, l: 0 },
-      harmony: { on: false, mode: 'analogous', base: .58, spread: .08, lock: true },
+      harmony: { on: false, mode: 'analogous', base: .58, spread: .08, lock: true, mood: 'none' },
+      colorMode: 'free',
+      palette: { name: 'Dusk ember', source: 'Gradient Lab', angle: 135, anchors: DEFAULT_ANCHORS.map(a => Object.assign({}, a)), flow: 0, dark: true, offB: .22 },
       motion: { loop: 60, fps: 30, drift: .08, pulse: .06, sway: 4, hueSwing: 0, hueCycle: false, grainMove: true, grainFps: 24, floor: .02 }
     };
   }
@@ -85,7 +99,7 @@ const GLAPP = (() => {
       id: uid(), on: true, x: .5, y: .5, sx: .45, sy: .45, rot: 0,
       L: .7, C: .15, H: 250, fill: 0, L2: .6, C2: .16, H2: 30, gAngle: 0, gHard: 1,
       opacity: 1, falloff: 2, shape: 0, blend: 0, round: .35, sides: 5, star: 0, slot: 0,
-      custom: { closed: false, verts: [] }, mo: randMo()
+      custom: { closed: false, verts: [] }, mo: randMo(), pt: Math.random()
     }, o);
   }
   function hslToLch(hh, s, l) {
@@ -117,7 +131,14 @@ const GLAPP = (() => {
     const a = d.adj || (d.hsl ? { h: (+d.hsl.h || 0) * 360, s: d.hsl.s, l: d.hsl.l } : {});
     o.adj = { h: num(a.h, -180, 180, 0), s: num(a.s, 0, 2, 1), l: num(a.l, -.5, .5, 0) };
     const hm = d.harmony || {};
-    o.harmony = { on: bool(hm.on, false), mode: HARM[hm.mode] ? hm.mode : 'analogous', base: num(hm.base, 0, 1, .58), spread: num(hm.spread, 0, .5, .08), lock: bool(hm.lock, true) };
+    const hmMode = hm.mode === 'tetrad' ? 'square' : hm.mode;
+    o.harmony = { on: bool(hm.on, false), mode: HARM[hmMode] ? hmMode : 'analogous', base: num(hm.base, 0, 1, .58), spread: num(hm.spread, 0, .5, .08), lock: bool(hm.lock, true), mood: MOODS[hm.mood] ? hm.mood : 'none' };
+    o.colorMode = ['free', 'wheel', 'palette'].includes(d.colorMode) ? d.colorMode : (o.harmony.on ? 'wheel' : 'free');
+    o.harmony.on = o.colorMode === 'wheel';
+    const pl = d.palette || {};
+    o.palette = { name: typeof pl.name === 'string' ? pl.name.slice(0, 80) : D.palette.name, source: typeof pl.source === 'string' ? pl.source.slice(0, 40) : D.palette.source,
+      angle: pl.angle === null ? null : num(pl.angle, -720, 720, 135), anchors: GL_PAL.norm(pl.anchors) || D.palette.anchors,
+      flow: Math.round(num(pl.flow, 0, 4, 0)), dark: bool(pl.dark, true), offB: num(pl.offB, -1, 1, .22) };
     const m = d.motion || {};
     o.motion = { loop: Math.round(num(m.loop, 2, 600, 60)), fps: [24, 25, 30, 50, 60].includes(+m.fps) ? +m.fps : 30, drift: num(m.drift, 0, .5, .08), pulse: num(m.pulse, 0, .5, .06), sway: num(m.sway, 0, 90, 4), hueSwing: num(m.hueSwing, 0, 180, 0), hueCycle: bool(m.hueCycle, false), grainMove: bool(m.grainMove, true), grainFps: [6, 12, 24, 30, 60].includes(+m.grainFps) ? +m.grainFps : 24, floor: num(m.floor, 0, .15, .02) };
     o.points = (Array.isArray(d.points) ? d.points : []).slice(0, 16).map((p, i) => normPoint(p, i, num));
@@ -145,25 +166,81 @@ const GLAPP = (() => {
       .filter(v => Array.isArray(v)).map(v => [num(v[0], -1.5, 1.5, 0), num(v[1], -1.5, 1.5, 0)]);
     q.custom = { closed: !!cs.closed && vv.length >= 3, verts: vv };
     const mo = p.mo || {};
-    q.mo = mo.a != null ? { a: num(mo.a, -100, 100, 0), b: num(mo.b, -100, 100, 0), c: num(mo.c, -100, 100, 0), kx: mo.kx === 2 ? 2 : 1, ky: mo.ky === 2 ? 2 : 1, amt: num(mo.amt, 0, 3, 1) } : randMo();
+    q.pt = num(p.pt, 0, 1, (i * .37) % 1);
+    q.mo = mo.a != null ?{ a: num(mo.a, -100, 100, 0), b: num(mo.b, -100, 100, 0), c: num(mo.c, -100, 100, 0), kx: mo.kx === 2 ? 2 : 1, ky: mo.ky === 2 ? 2 : 1, amt: num(mo.amt, 0, 3, 1) } : randMo();
     return q;
   }
 
-  /* ── Harmony ── */
+  /* ── Colour wheel (Adobe-style rules + moods) ── */
   function applyHarmony(d) {
-    const hm = d.harmony; if (!hm.on) return;
+    const hm = d.harmony; if (d.colorMode !== 'wheel' || hm.mode === 'custom') return;
     const off = HARM[hm.mode].off(hm.spread); const n = d.points.length;
     d.points.forEach(p => {
-      const s = p.slot;
+      const s = p.slot, k = n > 1 ? (s % n) / (n - 1) : .5;
       p.H = M.wrapHue((hm.base + off[s % off.length]) * 360);
-      if (hm.mode === 'shades') { p.L = .32 + .52 * (n > 1 ? (s % n) / (n - 1) : .5); p.H2 = p.H; p.L2 = clamp(p.L - .25, .1, .95); }
-      else if (hm.mode === 'mono') p.H2 = p.H;
+      if (hm.mode === 'shades') { p.L = .3 + .55 * k; p.H2 = p.H; p.L2 = clamp(p.L - .25, .08, .95); p.C2 = p.C; }
+      else if (hm.mode === 'mono') { p.L = .38 + .45 * k; p.C = clamp(.05 + .15 * ((s * 7) % 5) / 4, .03, .3); p.H2 = p.H; p.L2 = clamp(p.L + .2, .1, .95); p.C2 = p.C * .6; }
       else p.H2 = M.wrapHue(p.H + Math.max(hm.spread, .05) * 360);
     });
   }
+  function applyMood(d, mood) {
+    const m = MOODS[mood]; if (!m) return;
+    d.harmony.mood = mood;
+    d.points.forEach(p => {
+      const [L, C] = m[1][p.slot % m[1].length];
+      if (d.harmony.mode !== 'shades' && d.harmony.mode !== 'mono') p.L = L;
+      p.C = C; p.L2 = clamp(L + (L > .6 ? -.18 : .18), .05, .95); p.C2 = C * .9;
+    });
+  }
   function deriveBase(d, p) {
-    const off = HARM[d.harmony.mode].off(d.harmony.spread);
+    const h = HARM[d.harmony.mode]; if (!h.off) return;
+    const off = h.off(d.harmony.spread);
     d.harmony.base = (((p.H / 360 - off[p.slot % off.length]) % 1) + 1) % 1;
+  }
+
+  /* ── Palette (Grabient-style keyframes) ── */
+  const mirror01 = x => GL_PAL.bounce(x);
+  function palSample(d, t) {
+    const s = GL_PAL.sample(d.palette.anchors, t);
+    if (d.palette.dark && s.L > .58) s.L = .58 + (s.L - .58) * .35; // Dark stage: tame highlights for LED walls
+    return s;
+  }
+  function applyPalette(d) {
+    if (d.colorMode !== 'palette') return;
+    d.points.forEach(p => {
+      const a = palSample(d, p.pt), b = palSample(d, mirror01(p.pt + d.palette.offB));
+      p.L = a.L; p.C = a.C; p.H = a.H; p.L2 = b.L; p.C2 = b.C; p.H2 = b.H;
+    });
+  }
+  function paletteBackdrop(d) {
+    const k = GL_PAL.darkest(d.palette.anchors);
+    return d.palette.dark ? M.lchToHex(Math.min(.1, k.l * .45), Math.min(k.c, .045), M.wrapHue(k.h)) : M.lchToHex(k.l, k.c, M.wrapHue(k.h));
+  }
+  function applyColour(d) { if (d.colorMode === 'wheel') applyHarmony(d); else if (d.colorMode === 'palette') applyPalette(d); }
+  // New point arrangements that show a palette off. Positions are in uv; sizes in canvas-height units.
+  function layoutPoints(d, kind, r = Math.random) {
+    const A = d.palette.anchors, n = clamp(A.length + 1, 4, 7), aspect = d.w / d.h, pts = [];
+    const R = (a, b) => a + (b - a) * r();
+    const ts = Array.from({ length: n }, (_, i) => i / (n - 1));
+    if (kind === 'flow' && d.palette.angle != null) {
+      const th = d.palette.angle * Math.PI / 180, dx = Math.sin(th), dy = -Math.cos(th);
+      const span = Math.abs(dx) * aspect + Math.abs(dy);
+      ts.forEach((t, i) => {
+        const along = (t - .5) * span * 1.05, jit = R(-.18, .18);
+        const hx = along * dx - jit * dy, hy = along * dy + jit * dx;
+        pts.push(makePoint({ x: .5 + hx / aspect, y: .5 + hy, sx: span / (n - 1) * R(.85, 1.15), sy: R(.7, 1.1), rot: Math.atan2(dy, dx), falloff: R(1, 1.5), pt: t, slot: i, mo: randMo(r) }));
+      });
+    } else if (kind === 'bloom' || (kind === 'flow' && d.palette.angle == null)) {
+      ts.forEach((t, i) => {
+        if (i === 0) { pts.push(makePoint({ x: .5, y: .5, sx: .42, sy: .42, falloff: 1.1, pt: 0, slot: 0, mo: randMo(r) })); return; }
+        const a = R(0, Math.PI * 2), rad = .12 + .42 * t;
+        pts.push(makePoint({ x: .5 + Math.cos(a) * rad / aspect, y: .5 + Math.sin(a) * rad, sx: R(.35, .55), sy: R(.35, .55), rot: R(0, Math.PI * 2), falloff: R(1, 1.8), pt: t, slot: i, mo: randMo(r) }));
+      });
+    } else {
+      const sh = ts.slice(); for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
+      sh.forEach((t, i) => { const sx = R(.35, .72); pts.push(makePoint({ x: R(.08, .92), y: R(.08, .92), sx, sy: sx * R(.7, 1.35), rot: R(0, Math.PI * 2), falloff: R(.9, 1.8), pt: t, slot: i, mo: randMo(r) })); });
+    }
+    d.points = pts;
   }
 
   /* ── Seeded generator ── */
@@ -171,7 +248,7 @@ const GLAPP = (() => {
     const r = M.mulberry32(seed); const R = (a, b) => a + (b - a) * r();
     const base = prev ? normalize(JSON.parse(JSON.stringify(prev))) : defaultDoc();
     const d = defaultDoc();
-    Object.assign(d, { name: base.name, w: base.w, h: base.h, transparent: base.transparent, motion: base.motion, harmony: base.harmony, randomizeEffects: base.randomizeEffects });
+    Object.assign(d, { name: base.name, w: base.w, h: base.h, transparent: base.transparent, motion: base.motion, harmony: base.harmony, randomizeEffects: base.randomizeEffects, colorMode: base.colorMode, palette: base.palette });
     if (!base.randomizeEffects) Object.assign(d, { blur: base.blur, glow: base.glow, bands: base.bands, grain: base.grain, warp: base.warp, adj: base.adj });
     d.seed = seed;
     const n = 3 + Math.floor(r() * 3);
@@ -201,11 +278,19 @@ const GLAPP = (() => {
       d.glow = Object.assign({}, d.glow, { on: r() < .3, intensity: R(.3, .9), threshold: R(.5, .75) });
       d.bands = { on: r() < .12, steps: 4 + Math.floor(r() * 8) };
     }
-    applyHarmony(d);
+    if (d.colorMode === 'palette') {
+      // palette locked: new shapes and places, same colours
+      const ts = d.points.map((_, i) => i / Math.max(1, d.points.length - 1));
+      for (let i = ts.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ts[i], ts[j]] = [ts[j], ts[i]]; }
+      d.points.forEach((p, i) => { p.pt = ts[i]; });
+      applyPalette(d); d.bg = paletteBackdrop(d);
+    } else if (d.colorMode === 'wheel') {
+      applyHarmony(d); if (d.harmony.mood !== 'none') applyMood(d, d.harmony.mood);
+    }
     return d;
   }
   function builtinDoc(b) {
-    const d = roll(b.seed, Object.assign(defaultDoc(), { w: doc.w, h: doc.h, motion: doc.motion, randomizeEffects: false }));
+    const d = roll(b.seed, Object.assign(defaultDoc(), { w: doc.w, h: doc.h, motion: doc.motion, randomizeEffects: false, colorMode: 'free' }));
     d.name = b.name;
     d.blur.on = b.fx.includes('blur'); d.glow.on = b.fx.includes('glow'); d.bands.on = b.fx.includes('bands');
     d.grain = Object.assign(d.grain, GRAIN_PRESETS.fine, { preset: 'fine', on: b.fx.includes('grain') }); delete d.grain.name;
@@ -225,8 +310,15 @@ const GLAPP = (() => {
   }
   function frameFor(d, t = 0, opts = {}) {
     const mo = !!opts.motion, m = d.motion, phi = TAU * t / m.loop, aspect = d.w / d.h;
+    const flow = mo && d.colorMode === 'palette' && d.palette.flow > 0 ? d.palette.flow : 0;
     const points = d.points.map(p => {
-      let { x, y, sx, sy, rot, H, H2 } = p;
+      let { x, y, sx, sy, rot, H, H2, L, C, L2, C2 } = p;
+      if (flow) {
+        // colour flow: the point's palette position bounces along the strip; whole passes per loop keep it seamless
+        const pos = p.pt + 2 * flow * t / m.loop;
+        const a = palSample(d, GL_PAL.bounce(pos)), b = palSample(d, GL_PAL.bounce(pos + d.palette.offB));
+        ({ L, C, H } = a); L2 = b.L; C2 = b.C; H2 = b.H;
+      }
       if (mo) {
         const q = p.mo, k = m.drift * q.amt;
         x += k * Math.cos(q.kx * phi + q.a) / aspect; y += k * Math.sin(q.ky * phi + q.b);
@@ -241,7 +333,7 @@ const GLAPP = (() => {
         x, y, sx, sy, rot, falloff: p.falloff, opacity: p.opacity, on: p.on,
         shape: p.shape === 4 && !useCustom ? 0 : p.shape, blend: p.blend, round: p.round, sides: p.sides, star: p.star,
         fill: p.fill, gAngle: p.gAngle, gHard: p.gHard,
-        labA: M.lchToLabMapped(p.L, p.C, M.wrapHue(H)), labB: M.lchToLabMapped(p.L2, p.C2, M.wrapHue(H2)),
+        labA: M.lchToLabMapped(L, C, M.wrapHue(H)), labB: M.lchToLabMapped(L2, C2, M.wrapHue(H2)),
         verts: useCustom ? p.custom.verts : null, inr: useCustom ? inradius(p.custom.verts) : .3
       };
     });
@@ -556,7 +648,7 @@ const GLAPP = (() => {
     const H = s ? M.wrapHue(s.H + 65) : Math.random() * 360;
     const p = makePoint({ x: x == null ? .15 + Math.random() * .7 : x, y: y == null ? .15 + Math.random() * .7 : y, sx: .3, sy: .3, H, H2: M.wrapHue(H + 60), L: s ? s.L : .7, C: s ? s.C : .15, slot: doc.points.length });
     doc.points.push(p); ui.sel = p.id;
-    if (doc.harmony.on) applyHarmony(doc);
+    applyColour(doc);
     changed(true); commit();
   }
   function duplicatePoint() {
@@ -758,32 +850,36 @@ const GLAPP = (() => {
   }
   function setPointColor(p, c, which) {
     if (which === 'B') { p.L2 = c.L; p.C2 = c.C; p.H2 = c.H; return; }
+    if (Math.abs(c.L - p.L) > 1e-4 || Math.abs(c.C - p.C) > 1e-4) doc.harmony.mood = 'none';
     p.L = c.L; p.C = c.C; p.H = c.H;
-    if (doc.harmony.on && doc.harmony.lock) { deriveBase(doc, p); const keep = { L: p.L, C: p.C }; applyHarmony(doc); Object.assign(p, keep); }
+    if (doc.colorMode === 'wheel' && doc.harmony.mode !== 'custom') { deriveBase(doc, p); const keep = { L: p.L, C: p.C }; applyHarmony(doc); Object.assign(p, keep); }
   }
+  function setColorMode(v) {
+    if (v === doc.colorMode) return;
+    doc.colorMode = v; doc.harmony.on = v === 'wheel';
+    if (v === 'wheel') { const s = selPt() || doc.points[0]; if (s && doc.harmony.mode !== 'custom') deriveBase(doc, s); applyHarmony(doc); }
+    if (v === 'palette') applyPalette(doc);
+  }
+  function pickSeg(options, value, onPick) {
+    const wrap = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
+    const mark = () => { wrap.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(value)))); placeThumb(wrap); };
+    options.forEach(([v, l]) => wrap.append(h('button', { 'data-v': v, onclick: () => { value = v; mark(); onPick(v); } }, l)));
+    requestAnimationFrame(mark);
+    return wrap;
+  }
+  const SOURCE_HINT = {
+    free: 'Every point keeps its own colour.',
+    wheel: 'Pick a colour rule and a mood, like Adobe Color. The points follow the wheel.',
+    palette: 'Points take their colours from a smooth palette strip. Browse 576 presets or import from Grabient.'
+  };
   function inspColour() {
-    const p = selPt(); const out = [];
-    if (p) {
-      const fillBody = [seg({ label: 'Fill', options: [[0, 'Solid'], [1, 'Linear'], [2, 'Radial']], get: () => p.fill, set: v => p.fill = +v }),
-        colorCtl({ label: p.fill ? 'Colour A' : 'Colour', get: () => ({ L: p.L, C: p.C, H: p.H }), set: c => setPointColor(p, c, 'A') })];
-      if (p.fill) {
-        fillBody.push(colorCtl({ label: 'Colour B', get: () => ({ L: p.L2, C: p.C2, H: p.H2 }), set: c => setPointColor(p, c, 'B') }));
-        if (p.fill === 1) fillBody.push(slider({ label: 'Fill angle', min: -180, max: 180, step: 1, fmt: v => Math.round(v) + '°', get: () => ((p.gAngle * 180 / Math.PI + 540) % 360) - 180, set: v => p.gAngle = v * Math.PI / 180 }));
-        fillBody.push(slider({ label: 'Fill blend', min: .02, max: 2, step: .01, get: () => p.gHard, set: v => p.gHard = v }));
-      }
-      out.push(sec('Point colour', ...fillBody));
-    } else out.push(noPoint());
-    const hm = doc.harmony;
-    out.push(fxSec('Colour harmony', hm, () => [
-      select({ label: 'Scheme', options: Object.entries(HARM).map(([k, v]) => [k, v.name]), get: () => hm.mode, set: v => { hm.mode = v; applyHarmony(doc); } }),
-      slider({ label: 'Base hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => hm.base * 360, set: v => { hm.base = v / 360; applyHarmony(doc); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }),
-      slider({ label: 'Spread', min: 0, max: .5, step: .005, fmt: v => Math.round(v * 360) + '°', get: () => hm.spread, set: v => { hm.spread = v; applyHarmony(doc); } }),
-      toggle({ label: 'Lock base (editing a point moves the whole scheme)', get: () => hm.lock, set: v => hm.lock = v }),
-      h('div', { class: 'row' },
-        h('button', { class: 'btn sm', onclick: () => { doc.points.forEach((q, i) => q.slot = i); applyHarmony(doc); changed(true); commit(); } }, 'Spread points evenly'),
-        h('button', { class: 'btn sm', onclick: () => { hm.base = (hm.base + 30 / 360) % 1; applyHarmony(doc); changed(true); commit(); } }, 'Rotate 30°')),
-      wheel()
-    ], on => { if (on) { const s = selPt() || doc.points[0]; if (s) deriveBase(doc, s); applyHarmony(doc); } }));
+    const p = selPt(), out = [];
+    out.push(sec('Colour source',
+      seg({ label: 'Colour source', options: [['free', 'Free'], ['wheel', 'Wheel'], ['palette', 'Palette']], get: () => doc.colorMode, set: setColorMode }),
+      h('div', { class: 'hint' }, SOURCE_HINT[doc.colorMode])));
+    if (doc.colorMode === 'wheel') out.push(...wheelSecs());
+    if (doc.colorMode === 'palette') out.push(...paletteSecs());
+    out.push(p ? pointColourSec(p) : noPoint());
     out.push(sec('Mix',
       slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v }),
       slider({ label: 'Contrast', min: .5, max: 1.6, get: () => doc.contrast, set: v => doc.contrast = v }),
@@ -795,16 +891,64 @@ const GLAPP = (() => {
       h('button', { class: 'btn sm', onclick: () => { doc.adj = { h: 0, s: 1, l: 0 }; changed(true); commit(); } }, 'Reset global colour')));
     return out;
   }
+  function pointColourSec(p) {
+    const body = [seg({ label: 'Fill', options: [[0, 'Solid'], [1, 'Linear'], [2, 'Radial']], get: () => p.fill, set: v => p.fill = +v })];
+    if (doc.colorMode === 'palette') {
+      body.push(slider({ label: 'Place on palette', min: 0, max: 1, step: .005, fmt: v => Math.round(v * 100) + '%', get: () => p.pt, set: v => { p.pt = v; applyPalette(doc); }, track: () => GL_PAL.css(doc.palette.anchors, 90) }));
+      if (p.fill) body.push(slider({ label: 'Colour B offset (all points)', min: -1, max: 1, step: .01, fmt: v => (v >= 0 ? '+' : '') + Math.round(v * 100) + '%', get: () => doc.palette.offB, set: v => { doc.palette.offB = v; applyPalette(doc); } }));
+    } else {
+      body.push(colorCtl({ label: p.fill ? 'Colour A' : 'Colour', get: () => ({ L: p.L, C: p.C, H: p.H }), set: c => setPointColor(p, c, 'A') }));
+      if (p.fill) body.push(colorCtl({ label: 'Colour B', get: () => ({ L: p.L2, C: p.C2, H: p.H2 }), set: c => setPointColor(p, c, 'B') }));
+    }
+    if (p.fill === 1) body.push(slider({ label: 'Fill angle', min: -180, max: 180, step: 1, fmt: v => Math.round(v) + '°', get: () => ((p.gAngle * 180 / Math.PI + 540) % 360) - 180, set: v => p.gAngle = v * Math.PI / 180 }));
+    if (p.fill) body.push(slider({ label: 'Fill blend', min: .02, max: 2, step: .01, get: () => p.gHard, set: v => p.gHard = v }));
+    return sec(`Point ${doc.points.indexOf(p) + 1} colour`, ...body);
+  }
+
+  /* ── Wheel mode ── */
+  function rulePreview(key) {
+    const hm = doc.harmony, rule = HARM[key];
+    return Array.from({ length: 5 }, (_, s) => {
+      if (!rule.off) { const q = doc.points[s % Math.max(1, doc.points.length)]; return q ? ptHex(q) : '#888888'; }
+      const off = rule.off(hm.spread || .08), H = M.wrapHue((hm.base + off[s % off.length]) * 360);
+      const L = key === 'shades' ? .3 + .55 * s / 4 : key === 'mono' ? .38 + .45 * s / 4 : .72;
+      const C = key === 'mono' ? .05 + .15 * ((s * 7) % 5) / 4 : key === 'shades' ? .12 : .15;
+      return M.lchToHex(L, C, H);
+    });
+  }
+  const moodSwatch = k => `linear-gradient(90deg, ${MOODS[k][1].map(([L, C], i) => M.lchToHex(L, C, M.wrapHue(doc.harmony.base * 360 + i * 25))).join(', ')})`;
+  function wheelSecs() {
+    const hm = doc.harmony;
+    const rules = h('div', { class: 'rules', role: 'group', 'aria-label': 'Colour rule' });
+    Object.entries(HARM).forEach(([k, v]) => rules.append(h('button', {
+      class: 'rule-chip', 'aria-pressed': String(hm.mode === k),
+      onclick: () => { hm.mode = k; if (k !== 'custom') { const s = selPt() || doc.points[0]; if (s && hm.mode !== 'custom') deriveBase(doc, s); applyHarmony(doc); if (hm.mood !== 'none') applyMood(doc, hm.mood); } changed(true); commit(); }
+    }, h('span', { class: 'mini' }, rulePreview(k).map(c => h('i', { style: `background:${c}` }))), h('span', { class: 'rule-name' }, v.name))));
+    const moods = h('div', { class: 'moods', role: 'group', 'aria-label': 'Mood' });
+    Object.entries(MOODS).forEach(([k, v]) => moods.append(h('button', { class: 'mood-chip', 'aria-pressed': String(hm.mood === k), onclick: () => { applyMood(doc, k); changed(true); commit(); } }, h('i', { style: `background:${moodSwatch(k)}` }), v[0])));
+    const swatches = h('div', { class: 'swrow' });
+    doc.points.forEach((q, i) => swatches.append(h('button', { class: 'swatch-b' + (q.id === ui.sel ? ' sel' : ''), title: 'Point ' + (i + 1), 'aria-label': 'Select point ' + (i + 1), style: `background:${ptHex(q)}`, onclick: () => { ui.sel = q.id; renderLayers(); buildInspector(); drawOverlay(); } })));
+    const wheelSec = sec('Wheel', wheel(), swatches);
+    if (hm.mode !== 'custom') {
+      wheelSec.append(
+        slider({ label: 'Base hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => hm.base * 360, set: v => { hm.base = v / 360; applyHarmony(doc); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }));
+      if (!['mono', 'shades'].includes(hm.mode)) wheelSec.append(slider({ label: 'Spread', min: 0, max: .5, step: .005, fmt: v => Math.round(v * 360) + '°', get: () => hm.spread, set: v => { hm.spread = v; applyHarmony(doc); } }));
+      wheelSec.append(h('div', { class: 'row' },
+        h('button', { class: 'btn sm', onclick: () => { doc.points.forEach((q, i) => q.slot = i); applyHarmony(doc); changed(true); commit(); } }, 'Spread points evenly'),
+        h('button', { class: 'btn sm', onclick: () => { hm.base = (hm.base + 30 / 360) % 1; applyHarmony(doc); changed(true); commit(); } }, 'Rotate 30°')),
+        h('div', { class: 'hint' }, 'Drag any colour on the wheel and the others follow the rule. Distance from the centre sets how vivid it is.'));
+    } else wheelSec.append(h('div', { class: 'hint' }, 'Custom: drag each colour on the wheel on its own.'));
+    return [sec('Colour rule', rules), sec('Mood', moods), wheelSec];
+  }
   let wheelImg = null;
   function wheel() {
-    const S = 196, Cmax = .33;
+    const S = 220, Cmax = .33;
     const cv = h('canvas', { width: S, height: S }), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
     if (!wheelImg) {
       const x = cv.getContext('2d'), img = x.createImageData(S, S);
       for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-        const dx = i - S / 2 + .5, dy = S / 2 - j - .5, r = Math.hypot(dx, dy) / (S / 2);
-        const k = (j * S + i) * 4;
+        const dx = i - S / 2 + .5, dy = S / 2 - j - .5, r = Math.hypot(dx, dy) / (S / 2), k = (j * S + i) * 4;
         if (r > 1) { img.data[k + 3] = 0; continue; }
         let Hd = Math.atan2(dy, dx) * 180 / Math.PI; if (Hd < 0) Hd += 360;
         const c = M.lchToSrgb(.72, r * Cmax, Hd);
@@ -816,14 +960,17 @@ const GLAPP = (() => {
     const pos = p => { const r = Math.min(1, p.C / Cmax) * (S / 2 - 2), a = p.H * Math.PI / 180; return [S / 2 + r * Math.cos(a), S / 2 - r * Math.sin(a)]; };
     const draw = () => {
       let s = '';
-      doc.points.forEach(p => { const [x, y] = pos(p); s += `<line x1="${S / 2}" y1="${S / 2}" x2="${x}" y2="${y}" stroke="rgba(255,255,255,.55)" stroke-width="1"/>`; });
-      doc.points.forEach((p, i) => { const [x, y] = pos(p); s += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${p.id === ui.sel ? 9 : 7}" fill="${ptHex(p)}" stroke="${p.id === ui.sel ? '#fff' : 'rgba(0,0,0,.4)'}" stroke-width="2" style="cursor:grab"/>`; });
+      doc.points.forEach(p => { const [x, y] = pos(p); s += `<line x1="${S / 2}" y1="${S / 2}" x2="${x}" y2="${y}" stroke="rgba(255,255,255,.6)" stroke-width="1"/>`; });
+      doc.points.forEach((p, i) => {
+        const [x, y] = pos(p), sel = p.id === ui.sel, base = doc.harmony.mode !== 'custom' && p.slot === 0;
+        s += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${sel ? 10 : base ? 9 : 7}" fill="${ptHex(p)}" stroke="${sel ? '#fff' : 'rgba(0,0,0,.45)'}" stroke-width="2" style="cursor:grab"/>`;
+        if (base) s += `<circle cx="${x}" cy="${y}" r="${sel ? 14 : 13}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3" pointer-events="none"/>`;
+      });
       svg.innerHTML = s;
     };
     draw(); live.push(draw);
-    const wrapEl = h('div', { class: 'wheel' }, cv, svg);
     let dragI = -1;
-    svg.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; dragI = +c.dataset.i; ui.sel = doc.points[dragI].id; svg.setPointerCapture(e.pointerId); renderLayers(); drawOverlay(); });
+    svg.addEventListener('pointerdown', e => { const c = e.target.closest('circle[data-i]'); if (!c) return; dragI = +c.dataset.i; ui.sel = doc.points[dragI].id; svg.setPointerCapture(e.pointerId); renderLayers(); drawOverlay(); draw(); });
     svg.addEventListener('pointermove', e => {
       if (dragI < 0) return;
       const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * S - S / 2, y = S / 2 - (e.clientY - r.top) / r.height * S;
@@ -834,8 +981,56 @@ const GLAPP = (() => {
     });
     const up = () => { if (dragI >= 0) { dragI = -1; commit(); buildInspector(); } };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-    return h('div', { class: 'wheel-wrap' }, wrapEl);
+    return h('div', { class: 'wheel-wrap' }, h('div', { class: 'wheel' }, cv, svg));
   }
+
+  /* ── Palette mode ── */
+  function paletteSecs() {
+    const P = doc.palette;
+    if (ui.kf == null || ui.kf >= P.anchors.length) ui.kf = 0;
+    const bar = h('div', { class: 'pbar' }), kfs = h('div', { class: 'pkfs' }), pms = h('div', { class: 'ppts' });
+    const strip = h('div', { class: 'pstrip' }, kfs, bar, pms);
+    const draw = () => {
+      bar.style.background = GL_PAL.css(P.anchors, 90, 24);
+      kfs.innerHTML = '';
+      P.anchors.forEach((a, i) => kfs.append(h('button', { class: 'pkf' + (i === ui.kf ? ' sel' : ''), style: `left:${i / (P.anchors.length - 1) * 100}%;background:${M.lchToHex(a.l, a.c, M.wrapHue(a.h))}`, 'aria-label': 'Edit keyframe ' + (i + 1), title: 'Keyframe ' + (i + 1), onclick: () => { ui.kf = i; buildInspector(); } })));
+      pms.innerHTML = '';
+      doc.points.forEach((q, i) => pms.append(h('span', { class: 'ppt' + (q.id === ui.sel ? ' sel' : ''), 'data-i': i, title: `Point ${i + 1}: drag to move it along the palette`, style: `left:${q.pt * 100}%;background:${ptHex(q)}` }, String(i + 1))));
+    };
+    draw(); live.push(draw);
+    pms.addEventListener('pointerdown', e => {
+      const mk = e.target.closest('.ppt'); if (!mk) return;
+      const q = doc.points[+mk.dataset.i]; ui.sel = q.id; pms.setPointerCapture(e.pointerId);
+      const move = ev => { const r = pms.getBoundingClientRect(); q.pt = clamp((ev.clientX - r.left) / r.width, 0, 1); applyPalette(doc); changed(); };
+      const up = () => { pms.removeEventListener('pointermove', move); pms.removeEventListener('pointerup', up); commit(); renderLayers(); buildInspector(); drawOverlay(); };
+      pms.addEventListener('pointermove', move); pms.addEventListener('pointerup', up);
+      renderLayers(); drawOverlay(); draw();
+    });
+    const kfCtl = colorCtl({
+      label: `Keyframe ${ui.kf + 1} of ${P.anchors.length}`,
+      get: () => { const a = P.anchors[ui.kf]; return { L: a.l, C: a.c, H: M.wrapHue(a.h) }; },
+      set: c => { const a = P.anchors[ui.kf]; a.l = c.L; a.c = c.C; a.h = c.H + 360 * Math.round((a.h - c.H) / 360); P.source = 'Edited'; applyPalette(doc); }
+    });
+    const tools = h('div', { class: 'row' },
+      h('button', { class: 'btn sm', onclick: () => {
+        if (P.anchors.length >= 8) { toast('8 keyframes is the limit.'); return; }
+        const i = Math.min(ui.kf, P.anchors.length - 2), s = GL_PAL.sample(P.anchors, (i + .5) / (P.anchors.length - 1)), prev = P.anchors[i];
+        P.anchors.splice(i + 1, 0, { l: s.L, c: s.C, h: s.H + 360 * Math.round((prev.h - s.H) / 360) }); ui.kf = i + 1; applyPalette(doc); changed(true); commit();
+      } }, '+ Keyframe'),
+      h('button', { class: 'btn sm', disabled: P.anchors.length <= 2 ? true : null, onclick: () => { P.anchors.splice(ui.kf, 1); ui.kf = Math.max(0, ui.kf - 1); GL_PAL.unwrap(P.anchors); applyPalette(doc); changed(true); commit(); } }, '− Keyframe'),
+      h('button', { class: 'btn sm', onclick: () => { P.anchors.reverse(); applyPalette(doc); changed(true); commit(); } }, 'Reverse'));
+    const lay = h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm', onclick: () => { layoutPoints(doc, k); ui.sel = doc.points[0].id; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); changed(true); commit(); } }, l)));
+    return [
+      sec('Palette',
+        h('div', { class: 'pal-head' }, h('div', { class: 'pal-title' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'hint' }, P.source)), h('button', { class: 'btn sm primary', onclick: () => openPalettes() }, 'Browse…')),
+        strip, h('div', { class: 'hint' }, 'Click a keyframe above the strip to edit it. Drag the numbered markers below it to move points along the palette.'),
+        kfCtl, tools),
+      sec('Arrange points', lay,
+        toggle({ label: 'Dark stage: deep backdrop and softer highlights, for LED walls', get: () => P.dark, set: v => { P.dark = v; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); } }),
+        h('div', { class: 'hint' }, 'Flow lines the points up along the palette’s angle, Scatter places them at random, Bloom grows from the centre. Shuffle keeps this palette.'))
+    ];
+  }
+
   function inspEffects() {
     const g = doc.grain, gl = doc.glow, w = doc.warp;
     const out = [
@@ -888,7 +1083,10 @@ const GLAPP = (() => {
         slider({ label: 'Pulse', min: 0, max: .3, step: .002, fmt: v => '±' + Math.round(v * 100) + '%', get: () => m.pulse, set: v => m.pulse = v }),
         slider({ label: 'Sway', min: 0, max: 45, step: .5, fmt: v => '±' + v.toFixed(1) + '°', get: () => m.sway, set: v => m.sway = v }),
         slider({ label: 'Hue swing', min: 0, max: 90, step: 1, fmt: v => '±' + Math.round(v) + '°', get: () => m.hueSwing, set: v => m.hueSwing = v }),
-        toggle({ label: 'Full hue cycle (one turn per loop)', get: () => m.hueCycle, set: v => m.hueCycle = v })),
+        toggle({ label: 'Full hue cycle (one turn per loop)', get: () => m.hueCycle, set: v => m.hueCycle = v }),
+        doc.colorMode === 'palette'
+          ? select({ label: 'Colour flow along the palette', options: [[0, 'Off'], [1, '1 pass per loop'], [2, '2 passes per loop'], [3, '3 passes per loop'], [4, '4 passes per loop']], get: () => doc.palette.flow, set: v => doc.palette.flow = +v, struct: false })
+          : h('div', { class: 'hint' }, 'Colour flow (points travelling through a palette) is available when Colour source is set to Palette.')),
       p ? sec('Selected point',
         slider({ label: 'Drift amount', min: 0, max: 3, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => p.mo.amt, set: v => p.mo.amt = v }),
         h('button', { class: 'btn sm', onclick: () => { const a = p.mo.amt; p.mo = randMo(); p.mo.amt = a; changed(); commit(); } }, 'New motion path')) : null,
@@ -939,7 +1137,9 @@ const GLAPP = (() => {
       });
       ol.append(li);
     });
-    $('#harmBadge').hidden = !doc.harmony.on;
+    const hb = $('#harmBadge');
+    hb.hidden = doc.colorMode === 'free';
+    hb.textContent = doc.colorMode === 'wheel' ? HARM[doc.harmony.mode].name : 'Palette';
     $('#btnDup').disabled = $('#btnDel').disabled = !selPt();
   }
 
@@ -971,6 +1171,7 @@ const GLAPP = (() => {
   $('#btnCanvas').onclick = e => openCanvasPop(e.currentTarget);
   $('#btnCanvas2').onclick = e => openCanvasPop(e.currentTarget);
   $('#btnLibrary').onclick = () => openLibrary();
+  $('#btnPalettes').onclick = () => openPalettes();
   $('#btnSettings').onclick = e => openSettings(e.currentTarget);
   $('#btnExport').onclick = () => GL_EXPORT.open();
   $('#btnSide').onclick = () => {
@@ -1149,6 +1350,84 @@ const GLAPP = (() => {
     });
   }
 
+  /* ── Palette browser ── */
+  let grabSession = []; // used when the browser blocks storage
+  const grabStore = () => { const v = store.get('gradientlab.grabient.v1'); return Array.isArray(v) ? v : grabSession; };
+  function openPalettes() {
+    const D = GL_PALETTE_DATA;
+    let src = ui.palSrc || 'webgradients', layout = ui.palLayout || 'flow', q = '';
+    const row = (r, source) => ({ name: r[0], source, angle: r[1], hexes: r[2].split(' ') });
+    const items = () => src === 'grabient'
+      ? [...grabStore().map(g => ({ name: g.name, source: 'Grabient', angle: g.angle, anchors: g.anchors })), ...D.grabient.map(r => row(r, 'Grabient'))]
+      : D[src].map(r => row(r, src === 'webgradients' ? 'WebGradients' : 'uiGradients'));
+    const search = h('input', { class: 'txt', type: 'search', placeholder: 'Search by name, like sunset or ocean', 'aria-label': 'Search palettes' });
+    const grid = h('div', { class: 'pal-grid' }), count = h('span', { class: 'hint' });
+    const imp = h('input', { class: 'txt', placeholder: 'Paste a grabient.com palette or collection link', 'aria-label': 'Grabient link', spellcheck: 'false' });
+    const impBtn = h('button', { class: 'btn primary', style: 'flex:none' }, 'Import');
+    const impRow = h('div', { class: 'fx-body' }, h('div', { class: 'row' }, imp, impBtn), h('div', { class: 'hint' }, 'Works with a single palette (grabient.com/kUPDblqJnCLuTvfLljlA) or a whole collection (grabient.com/dusk-swatches). Imported palettes stay in this list.'));
+    const dark = h('input', { type: 'checkbox' }); dark.checked = doc.palette.dark;
+    const render = () => {
+      impRow.hidden = src !== 'grabient'; grid.innerHTML = '';
+      const list = items().filter(it => !q || it.name.toLowerCase().includes(q));
+      list.forEach(it => {
+        const bg = it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90);
+        grid.append(h('button', { class: 'pal-card', title: `${it.name} · ${it.source}`, onclick: () => apply(it) }, h('span', { class: 'pal-strip', style: `background:${bg}` }), h('span', { class: 'pal-name' }, it.name)));
+      });
+      if (!list.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, 'No palettes match that name.'));
+      count.textContent = `${list.length} palette${list.length === 1 ? '' : 's'}`;
+    };
+    function apply(it) {
+      const anchors = it.anchors ? GL_PAL.norm(it.anchors) : GL_PAL.fromHexes(it.hexes);
+      if (!anchors) { toast('That palette has fewer than two colours.', 'warn'); return; }
+      doc.colorMode = 'palette'; doc.harmony.on = false;
+      Object.assign(doc.palette, { name: it.name, source: it.source, angle: it.angle, anchors, dark: dark.checked });
+      if (layout !== 'keep') { layoutPoints(doc, layout); ui.sel = doc.points[0].id; }
+      applyPalette(doc); doc.bg = paletteBackdrop(doc); ui.kf = 0; ui.tab = 'colour';
+      m.close(); refreshLeft(); buildTabs(); changed(true); commit();
+      toast(`Applied “${it.name}”. Shuffle now keeps this palette.`);
+    }
+    impBtn.onclick = async () => {
+      const v = imp.value.trim();
+      const mm = v.match(/grabient\.com\/([A-Za-z0-9_-]+)/) || v.match(/^([A-Za-z0-9_-]{6,})$/);
+      if (!mm) { toast('Paste a link from grabient.com, like grabient.com/dusk-swatches.'); return; }
+      impBtn.disabled = true; impBtn.textContent = 'Importing…';
+      try {
+        const res = await fetch(`https://grabient.com/${mm[1]}.json`);
+        if (!res.ok) throw new Error(res.status === 404 ? 'Grabient has no palette or collection at that link.' : `Grabient did not answer (error ${res.status}).`);
+        const j = await res.json();
+        const list = (Array.isArray(j.palettes) ? j.palettes : [j]).filter(p => p && p.spec && Array.isArray(p.spec.anchors)).map(p => ({
+          name: String(p.title || p.name || 'Grabient palette').slice(0, 80),
+          angle: String(p.style || '').toLowerCase().includes('radial') ? null : (Number.isFinite(+p.angle) ? +p.angle : 90),
+          anchors: GL_PAL.norm(p.spec.anchors)
+        })).filter(p => p.anchors);
+        if (!list.length) throw new Error('That link has no palettes Gradient Lab can read.');
+        const cur = grabStore(), seen = new Set(cur.map(c => c.name + JSON.stringify(c.anchors)));
+        const merged = [...list.filter(p => !seen.has(p.name + JSON.stringify(p.anchors))), ...cur].slice(0, 400);
+        grabSession = merged;
+        if (!store.set('gradientlab.grabient.v1', merged)) toast('Imported for now, but this browser will not keep them after you close it.', 'warn');
+        toast(`Imported ${list.length} palette${list.length === 1 ? '' : 's'}${j.title ? ` from “${j.title}”` : ''}.`);
+        imp.value = ''; q = ''; search.value = '';
+        render();
+        if (list.length === 1 && !Array.isArray(j.palettes)) apply({ name: list[0].name, source: 'Grabient', angle: list[0].angle, anchors: list[0].anchors });
+      } catch (e) {
+        toast(e.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach grabient.com. Check your internet connection.', 'warn');
+      } finally { impBtn.disabled = false; impBtn.textContent = 'Import'; }
+    };
+    imp.addEventListener('keydown', e => { if (e.key === 'Enter') impBtn.click(); });
+    search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); render(); });
+    const m = openModal({
+      title: 'Palettes',
+      body: [search,
+        pickSeg([['webgradients', `WebGradients · ${D.webgradients.length}`], ['uigradients', `uiGradients · ${D.uigradients.length}`], ['grabient', 'Grabient']], src, v => { src = ui.palSrc = v; render(); }),
+        impRow,
+        h('div', { class: 'pal-opts' }, h('span', { class: 'glabel' }, 'Arrange'), pickSeg([['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['keep', 'Keep my points']], layout, v => { layout = ui.palLayout = v; }),
+          h('label', { class: 'check' }, h('span', { class: 'switch' }, dark, h('span')), 'Dark stage')),
+        count, grid],
+      foot: [h('span', { class: 'hint' }, 'WebGradients and uiGradients are MIT-licensed collections. Grabient palettes load from grabient.com.')]
+    });
+    render();
+  }
+
   /* ── Library (IndexedDB) ── */
   const LIB = (() => {
     let dbp = null;
@@ -1236,6 +1515,7 @@ const GLAPP = (() => {
     if (k === ' ') { e.preventDefault(); if (ui.mode === 'motion') setPlaying(!ui.playing); else shuffle(); }
     else if (k === 'r' || k === 'R') shuffle();
     else if (k === 'e' || k === 'E') GL_EXPORT.open();
+    else if (k === 'p' || k === 'P') openPalettes();
     else if (k === '1') setMode('still'); else if (k === '2') setMode('motion'); else if (k === '3') setMode('vector');
     else if (k === 'Tab') { e.preventDefault(); setFocus(!ui.focus); }
     else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deletePoint(); }
