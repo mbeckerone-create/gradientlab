@@ -315,6 +315,21 @@ const GLAPP = (() => {
         const a = R(0, Math.PI * 2), rad = .12 + .42 * t;
         pts.push(makePoint({ x: .5 + Math.cos(a) * rad / aspect, y: .5 + Math.sin(a) * rad, sx: R(.35, .55), sy: R(.35, .55), rot: R(0, Math.PI * 2), falloff: R(1, 1.8), pt: t, slot: i, mo: randMo(r) }));
       });
+    } else if (kind === 'spiral') {
+      // golden-angle spiral out from the centre: big soft points in the middle, smaller ones outside
+      ts.forEach((t, i) => {
+        const a = i * 2.39996 + R(-.15, .15), rad = .05 + .44 * Math.sqrt(t), s = .5 - .22 * t;
+        pts.push(makePoint({ x: .5 + Math.cos(a) * rad / aspect * 1.25, y: .5 + Math.sin(a) * rad, sx: s * R(.9, 1.1), sy: s * R(.9, 1.1), rot: a, falloff: R(1, 1.5), pt: t, slot: i, mo: randMo(r) }));
+      });
+    } else if (kind === 'grid') {
+      // an even grid with a little jitter; the palette runs corner to corner
+      const cols = Math.max(1, Math.round(Math.sqrt(n * aspect))), rows = Math.ceil(n / cols), cells = [];
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (cells.length < n) cells.push([(i + .5) / cols, (j + .5) / rows]);
+      cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+      cells.forEach(([cx, cy], i) => {
+        const s = .62 / rows;
+        pts.push(makePoint({ x: cx + R(-.04, .04) / cols, y: cy + R(-.04, .04) / rows, sx: s * aspect / cols * rows * R(.95, 1.15), sy: s * R(.95, 1.15), rot: 0, shape: 0, falloff: R(1, 1.4), pt: n > 1 ? i / (n - 1) : 0, slot: i, mo: randMo(r) }));
+      });
     } else {
       const sh = ts.slice(); for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
       sh.forEach((t, i) => { const sx = R(.35, .72); pts.push(makePoint({ x: R(.08, .92), y: R(.08, .92), sx, sy: sx * R(.7, 1.35), rot: R(0, Math.PI * 2), falloff: R(.9, 1.8), pt: t, slot: i, mo: randMo(r) })); });
@@ -533,17 +548,24 @@ const GLAPP = (() => {
   const projectName = () => ((prefs.projectType === 'palette' ? doc.palette.name : doc.name) || 'Untitled').trim();
   function saveProject() {
     if (!prefs.currentProject) return Promise.resolve();
+    noteTab(prefs.currentProject, { name: projectName(), type: prefs.projectType === 'palette' ? 'palette' : 'gradient', strip: projectStrip(doc) });
     return PROJ.put({ id: prefs.currentProject, type: prefs.projectType === 'palette' ? 'palette' : 'gradient', name: projectName(), openedAt: Date.now(), state: JSON.parse(JSON.stringify(doc)) }).catch(() => { });
   }
   function flushProject() { clearTimeout(saveTimer); store.set('gradientlab.session.v4', doc); return saveProject(); }
-  function startProject(type) { prefs.currentProject = 'p' + Date.now().toString(36) + uid(); prefs.projectType = type; savePrefs(); }
+  let historyReset = false;   // a new or switched project starts with its own undo history
+  function startProject(type) { prefs.currentProject = 'p' + Date.now().toString(36) + uid(); prefs.projectType = type; historyReset = true; savePrefs(); }
   function undo() { if (!undoStack.length) return; redoStack.push(committed); committed = undoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); saveProject(); }
   function redo() { if (!redoStack.length) return; undoStack.push(committed); committed = redoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); saveProject(); }
   function updateUndo() { $('#btnUndo').disabled = !undoStack.length; $('#btnRedo').disabled = !redoStack.length; }
   function loadDoc(d, keepSel) {
     doc = normalize(d);
     if (!keepSel || !selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
-    ui.drawing = null; afterLoad(); commit();
+    ui.drawing = null; afterLoad();
+    // set the baseline after loading has settled, so a fresh tab opens with nothing to undo
+    if (historyReset) { historyReset = false; undoStack = []; redoStack = []; committed = JSON.stringify(doc); updateUndo(); }
+    commit();
+    // the session copy must always match the open project, or a reload would save the wrong canvas into it
+    clearTimeout(saveTimer); store.set('gradientlab.session.v4', doc);
   }
   function afterLoad() {
     if (!selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
@@ -1237,7 +1259,7 @@ const GLAPP = (() => {
     const arranged = ui.lastArrange && ui.arrangeSig === posSig() ? ui.lastArrange : null;
     box.append(csec('Arrange points', 'arrange',
       TIP('Flow lines the points up along the palette angle, Scatter places them at random, and Bloom grows them from the centre. In Free and Wheel colour the points keep their colours. Points sets how many there are: right after an arrangement it re-arranges at the new count.'),
-      h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
+      h('div', { class: 'row arrange-row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['spiral', 'Spiral'], ['grid', 'Grid']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
       slider({ label: 'Points', min: 1, max: 16, step: 1, get: () => doc.points.length, set: v => setPointCount(v), onCommit: () => buildInspector() }),
       slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v }),
       slider({ label: 'Magnet', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => doc.magnet, set: v => doc.magnet = v }),
@@ -2146,6 +2168,93 @@ const GLAPP = (() => {
     requestAnimationFrame(layoutBoard);
   }
   document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  /* ── Canvas tabs ──
+     Every open project is a tab above the canvas, like documents in Photoshop. Closing a tab
+     only closes it; the project file stays on the main menu. Each tab keeps its own undo history. */
+  const tabMeta = new Map(), histories = new Map();
+  if (!Array.isArray(prefs.openTabs)) prefs.openTabs = [];
+  function noteTab(id, meta) {
+    tabMeta.set(id, Object.assign(tabMeta.get(id) || {}, meta));
+    if (!prefs.openTabs.includes(id)) { prefs.openTabs.push(id); savePrefs(); }
+    renderTabs();
+  }
+  function renderTabs() {
+    const bar = $('#docTabs'); if (!bar) return;
+    bar.innerHTML = '';
+    const ids = prefs.openTabs.filter(id => tabMeta.has(id) || id === prefs.currentProject);
+    ids.forEach((id, i) => {
+      const m = tabMeta.get(id) || { name: 'Untitled' }, on = id === prefs.currentProject;
+      const x = ids.length > 1 ? h('button', { class: 'dt-x', 'aria-label': `Close ${m.name}`, title: 'Close tab (the project stays on the main menu)', html: '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>' }) : null;
+      const tab = h('div', { class: 'dt' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on), tabindex: 0, draggable: 'true', title: m.name + (m.type === 'palette' ? ' · Palette Maker' : '') },
+        h('span', { class: 'dt-strip' + (m.strip ? '' : ' blank'), style: m.strip ? `background:${m.strip}` : '' }),
+        h('span', { class: 'dt-name' }, m.name || 'Untitled'), m.type === 'palette' ? h('span', { class: 'dt-kind' }, 'Palette') : null, x);
+      tab.addEventListener('click', e => { if (e.target.closest('.dt-x')) { e.stopPropagation(); closeTab(id); return; } switchToProject(id); });
+      tab.addEventListener('auxclick', e => { if (e.button === 1 && ids.length > 1) { e.preventDefault(); closeTab(id); } });
+      tab.addEventListener('keydown', e => { if (e.key === 'Enter') switchToProject(id); });
+      tab.addEventListener('dragstart', e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tab', id); tab.classList.add('dragging'); });
+      tab.addEventListener('dragend', () => tab.classList.remove('dragging'));
+      tab.addEventListener('dragover', e => { e.preventDefault(); tab.classList.add('drop'); });
+      tab.addEventListener('dragleave', () => tab.classList.remove('drop'));
+      tab.addEventListener('drop', e => {
+        e.preventDefault(); tab.classList.remove('drop');
+        const from = e.dataTransfer.getData('text/x-tab'); if (!from || from === id) return;
+        const list = prefs.openTabs.filter(t => t !== from); list.splice(list.indexOf(id), 0, from); prefs.openTabs = list; savePrefs(); renderTabs();
+      });
+      bar.append(tab);
+    });
+    bar.append(h('button', { class: 'dt-new', title: 'New canvas in a new tab', 'aria-label': 'New canvas', onclick: newTab, html: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>' }));
+    const on = bar.querySelector('.dt.on'); if (on && on.scrollIntoViewIfNeeded) on.scrollIntoViewIfNeeded(false);
+  }
+  async function switchToProject(id) {
+    if (id === prefs.currentProject) { if (prefs.projectType === 'palette' && !makerOpen) openMaker(); return; }
+    await flushProject();
+    histories.set(prefs.currentProject, { undo: undoStack, redo: redoStack });
+    const full = await PROJ.get(id).catch(() => null);
+    if (!full || !full.state) { prefs.openTabs = prefs.openTabs.filter(t => t !== id); savePrefs(); renderTabs(); toast('That project could not be opened.', 'warn'); return; }
+    prefs.currentProject = full.id; prefs.projectType = full.type === 'palette' ? 'palette' : 'gradient'; savePrefs();
+    historyReset = true; loadDoc(full.state); fitView();
+    const hst = histories.get(id); if (hst) { undoStack = hst.undo; redoStack = hst.redo; updateUndo(); }
+    if (ui.kfSel) ui.kfSel = null;
+    if (prefs.projectType === 'palette') { if (!makerOpen) openMaker(); else renderMakerPage(); } else if (makerOpen) closeMaker();
+    saveProject();
+  }
+  async function closeTab(id) {
+    const ids = prefs.openTabs; if (ids.length <= 1) return;
+    const i = ids.indexOf(id);
+    if (id === prefs.currentProject) await switchToProject(ids[i + 1] || ids[i - 1]);
+    prefs.openTabs = prefs.openTabs.filter(t => t !== id); histories.delete(id); savePrefs(); renderTabs();
+  }
+  async function newTab() {
+    await flushProject();
+    histories.set(prefs.currentProject, { undo: undoStack, redo: redoStack });
+    const d = defaultDoc(); d.w = doc.w; d.h = doc.h; d.name = 'Untitled';
+    startProject('gradient'); loadDoc(d); fitView();
+    if (makerOpen) closeMaker();
+    saveProject(); toast('New canvas. Draw with the Gradient tool (G), or double-click to add points.');
+  }
+  // Create Variant: the same look with the points shuffled, saved as its own project in a new tab
+  async function createVariant() {
+    if (!doc.points.length) { toast('Add a few points first, then make a variant.'); return; }
+    await flushProject();
+    histories.set(prefs.currentProject, { undo: undoStack, redo: redoStack });
+    const v = JSON.parse(JSON.stringify(doc)), r = Math.random, R = (a, b) => a + (b - a) * r();
+    // swap positions between points, then nudge each one, so the colours and shapes stay but the layout changes
+    const spots = v.points.map(p => ({ x: p.x, y: p.y }));
+    for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+    v.points.forEach((p, i) => {
+      const nx = clamp(spots[i].x + R(-.12, .12), -.1, 1.1), ny = clamp(spots[i].y + R(-.12, .12), -.1, 1.1);
+      const dx = nx - p.x, dy = ny - p.y, dr = p.shape === 2 ? R(-.25, .25) : R(-.6, .6), k = R(.88, 1.14);
+      p.x = nx; p.y = ny; p.rot += dr; p.sx = clamp(p.sx * k, .005, 4); p.sy = clamp(p.sy * k * R(.94, 1.06), .005, 4); p.mo = randMo();
+      (p.keys || []).forEach(q => { q.x += dx; q.y += dy; q.rot += dr; q.sx = clamp(q.sx * k, .005, 4); q.sy = clamp(q.sy * k, .005, 4); });
+    });
+    const base = (doc.name || 'Untitled').replace(/ variant \d+$/, '');
+    const n = 1 + [...tabMeta.values()].filter(m => (m.name || '').startsWith(base + ' variant')).length;
+    v.name = `${base} variant ${n}`;
+    startProject('gradient'); loadDoc(v); fitView();
+    saveProject(); toast(`Made “${v.name}” in a new tab. Press Variant again for another.`);
+  }
+  $('#btnVariant').onclick = createVariant;
+
   /* ── Layout for big screens: panel widths, which side the layers sit on, layer list height ── */
   const PANEL_W = { left: [236, 200, 520], right: [304, 260, 600] };   // default, min, max
   function applyLayout() {
@@ -2802,13 +2911,8 @@ const GLAPP = (() => {
     const box = h('section', { class: 'wl-recent', hidden: true }, head, bulk, rows);
     const open = async rec => {
       if (rec.id === prefs.currentProject) { continueProject(); return; }
-      await flushProject();
-      const full = await PROJ.get(rec.id).catch(() => null);
-      if (!full || !full.state) { toast('That project could not be opened.', 'warn'); return; }
-      prefs.currentProject = full.id; prefs.projectType = full.type === 'palette' ? 'palette' : 'gradient'; savePrefs();
-      closeWelcome(); loadDoc(full.state); fitView();
-      if (prefs.projectType === 'palette') openMaker();
-      saveProject(); toast(`Opened “${full.name}”.`);
+      closeWelcome(); await switchToProject(rec.id);
+      toast(`Opened “${rec.name || 'Untitled'}” in a tab.`);
     };
     // deleting is permanent, so it always asks first and names what goes
     const confirmDelete = recs => {
@@ -2821,7 +2925,8 @@ const GLAPP = (() => {
         foot: [h('button', { class: 'btn', onclick: () => m.close() }, 'Cancel'),
           h('button', { class: 'btn danger-solid', onclick: async () => {
             m.close();
-            for (const r of recs) await PROJ.del(r.id).catch(() => { });
+            for (const r of recs) { await PROJ.del(r.id).catch(() => { }); tabMeta.delete(r.id); histories.delete(r.id); }
+            prefs.openTabs = prefs.openTabs.filter(t => !recs.some(r => r.id === t)); savePrefs(); renderTabs();
             if (hasCur) { startProject('gradient'); loadDoc(defaultDoc()); }
             toast(one ? `Deleted “${recs[0].name || 'Untitled'}”.` : `Deleted ${recs.length} projects.`);
             selecting = false; picked.clear();
@@ -3020,7 +3125,7 @@ const GLAPP = (() => {
         search,
         srcSeg,
         impRow,
-        h('div', { class: 'pal-opts' }, h('span', { class: 'glabel' }, 'Arrange'), pickSeg([['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['keep', 'Keep my points']], layout, v => { layout = ui.palLayout = v; }),
+        h('div', { class: 'pal-opts' }, h('span', { class: 'glabel' }, 'Arrange'), pickSeg([['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['spiral', 'Spiral'], ['grid', 'Grid'], ['keep', 'Keep my points']], layout, v => { layout = ui.palLayout = v; }),
           h('label', { class: 'check' }, h('span', { class: 'switch' }, dark, h('span')), 'Dark stage')),
         count, grid],
     });
@@ -3176,6 +3281,10 @@ const GLAPP = (() => {
   applyLayout();
   setMode(ui.mode, true);
   stage.dataset.tool = ui.tool; renderToolbar();
+  PROJ.all().then(list => {
+    list.forEach(r => { if (prefs.openTabs.includes(r.id)) tabMeta.set(r.id, { name: r.name || 'Untitled', type: r.type, strip: projectStrip(r.state || {}) }); });
+    prefs.openTabs = prefs.openTabs.filter(id => tabMeta.has(id) || id === prefs.currentProject); savePrefs(); renderTabs();
+  }).catch(() => renderTabs());
   refreshAll();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
   window.addEventListener('resize', () => { closePop(); placeThumb($('#modeSeg')); placeThumb($('#tabs')); });

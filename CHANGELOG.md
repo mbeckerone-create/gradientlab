@@ -8,6 +8,21 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.13.0 · 2026-11-30
+
+- **Canvas tabs** above the canvas, like documents in Photoshop:
+  - Every project you open gets a tab, with its colour strip and name. Click a tab to switch, and **+** opens a new blank canvas at the same size.
+  - Close a tab with its × or a middle-click. Closing only closes the tab; the project stays on the main menu.
+  - Drag tabs to reorder them.
+  - Each tab keeps its own undo history, and your open tabs come back when you relaunch.
+  - Palette Maker projects show a Palette tag and open the Palette Maker.
+- **Create Variant:** the Variant button at the top of the Layers panel makes a new version of your canvas.
+  - Same colours, shapes, sizes and effects, with the points shuffled and nudged into new positions.
+  - It's saved as its own project ("… variant 1", "… variant 2", …) and opens in a new tab, so press it a few times and compare.
+- **Two new arrangements** in Arrange points and the Palettes window:
+  - **Spiral:** a golden-angle spiral from the centre, big soft points inside and smaller ones outside.
+  - **Grid:** an even grid with a little jitter, with the palette running corner to corner.
+
 ## 1.12.4 · 2026-11-30
 
 - **Gradient tool:** pressing on a numbered point handle (or a grip or corner) moves it. Only empty canvas draws a new point.

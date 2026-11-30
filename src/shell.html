@@ -42,6 +42,7 @@
     <div class="scroll">
       <div class="psec">
         <div class="sec-title">Layers <span id="harmBadge" class="badge" hidden>Harmony</span><span class="grow"></span>
+          <button id="btnVariant" class="btn ghost sm variant-btn" title="Create a variant: same look, shuffled positions, opened in a new tab"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/><circle cx="18" cy="7" r="2"/><circle cx="6" cy="17" r="2"/></svg><span>Variant</span></button>
           <button id="btnAddPt" class="btn ghost icon-btn sm" title="Add point" aria-label="Add point"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
         <ol id="layerList" class="layers"></ol>
@@ -51,6 +52,8 @@
       <div id="leftDyn"></div>
     </div>
   </aside>
+
+  <nav class="doc-tabs" id="docTabs" aria-label="Open canvases"></nav>
 
   <main class="stage" id="stage">
     <div class="board" id="board"><canvas id="view"></canvas><img class="svgprev" id="svgPrev" alt="" hidden><svg id="overlay"></svg></div>

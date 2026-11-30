@@ -68,15 +68,16 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
   display: grid; gap: 8px; padding: 8px;
   --lw: 236px; --rw: 304px;
   grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw);
-  grid-template-rows: 48px minmax(0, 1fr) auto;
-  grid-template-areas: "top top top" "left stage right" "left time right";
+  grid-template-rows: 48px 32px minmax(0, 1fr) auto;
+  grid-template-areas: "top top top" "left tabs right" "left stage right" "left time right";
 }
 .app[data-ws="immersive"] { grid-template-columns: 0 minmax(0, 1fr) var(--rw); }
 /* layers on the right: the two side panels trade places */
-.app[data-side="right"] { grid-template-columns: var(--rw) minmax(0, 1fr) var(--lw); grid-template-areas: "top top top" "right stage left" "right time left"; }
+.app[data-side="right"] { grid-template-columns: var(--rw) minmax(0, 1fr) var(--lw); grid-template-areas: "top top top" "right tabs left" "right stage left" "right time left"; }
 .app[data-side="right"][data-ws="immersive"] { grid-template-columns: var(--rw) minmax(0, 1fr) 0; }
 .app[data-ws="immersive"] .left { display: none; }
-.app.focus { grid-template-columns: 0 minmax(0, 1fr) 0; grid-template-rows: 0 minmax(0, 1fr) 0; gap: 0; padding: 0; }
+.app.focus { grid-template-columns: 0 minmax(0, 1fr) 0; grid-template-rows: 0 0 minmax(0, 1fr) 0; gap: 0; padding: 0; }
+.app.focus .doc-tabs { display: none !important; }
 .app.focus .topbar, .app.focus .left, .app.focus .right, .app.focus .timeline, .app.focus .zoom-pill { display: none !important; }
 .app.focus .stage { border-radius: 0; border: 0; }
 
@@ -409,7 +410,7 @@ input[type=range].rng.custom-track { --track: var(--ct); }
 
 /* ── Phone / narrow ── */
 @media (max-width: 860px) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr) auto; grid-template-areas: "top" "stage" "time"; padding-bottom: calc(8px + 46dvh); }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px 30px minmax(0, 1fr) auto; grid-template-areas: "top" "tabs" "stage" "time"; padding-bottom: calc(8px + 46dvh); }
   .app.focus { padding-bottom: 0; }
   .left { position: fixed; z-index: 30; top: 64px; left: 8px; bottom: calc(8px + 46dvh + 8px); width: min(280px, 80vw); transform: translateX(calc(-100% - 16px)); transition: transform var(--t) var(--ease); box-shadow: var(--shadow); }
   .app.left-open .left { transform: none; }
@@ -810,7 +811,7 @@ body.resizing-v #layerList { transition: none; }
 .app.swapping .panel, .app.swapping .stage { transition: none; }
 @media (max-width: 860px) {
   .panel-resizer, .layer-split .ls-grip { display: none; }
-  .app[data-side="right"], .app[data-side="right"][data-ws="immersive"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "time"; }
+  .app[data-side="right"], .app[data-side="right"][data-ws="immersive"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "tabs" "stage" "time"; }
 }
 
 /* v1.12 · deleting projects */
@@ -830,13 +831,39 @@ body.resizing-v #layerList { transition: none; }
 .ov-vert[data-h] { cursor: move; }
 .ov-vert.closer { cursor: pointer; stroke: var(--accent); stroke-width: 2.5; }
 .stage:has(#modebar:not([hidden])) #overlay { cursor: crosshair; }
+
+/* v1.13 · canvas tabs */
+.doc-tabs { grid-area: tabs; display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-bottom: -8px; padding: 0 2px; }
+.doc-tabs::-webkit-scrollbar { display: none; }
+.dt { position: relative; display: flex; align-items: center; gap: 7px; height: 30px; max-width: 220px; min-width: 96px; padding: 0 6px 0 9px; border: var(--b) solid var(--line); border-bottom: 0; border-radius: 9px 9px 0 0;
+  background: color-mix(in oklch, var(--s1) 55%, transparent); color: var(--fg3); cursor: pointer; flex: none; user-select: none; transition: background var(--t) var(--ease), color var(--t) var(--ease); }
+.dt:hover { color: var(--fg2); background: var(--s1); }
+.dt.on { background: var(--s0); color: var(--fg); z-index: 1; }
+.dt.on::after { content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.dt.dragging { opacity: .45; }
+.dt.drop { box-shadow: -2px 0 0 var(--accent); }
+.dt-strip { width: 18px; height: 12px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px var(--line2) inset; }
+.dt-strip.blank { border: var(--b) dashed var(--line2); box-shadow: none; }
+.dt-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-kind { font-size: 9.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: oklch(0.78 0.15 70); }
+.dt-x { width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: inherit; opacity: 0; flex: none; }
+.dt-x .i { width: 12px; height: 12px; }
+.dt:hover .dt-x, .dt.on .dt-x, .dt-x:focus-visible { opacity: .75; }
+.dt-x:hover { opacity: 1; background: var(--hover); }
+.dt-new { width: 28px; height: 26px; margin: 0 0 2px 4px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--fg3); flex: none; }
+.dt-new:hover { background: var(--hover); color: var(--fg); }
+.stage { border-top-left-radius: var(--r); }
+.variant-btn { gap: 5px; padding: 0 8px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.variant-btn span { font-size: 12px; }
+.arrange-row { flex-wrap: wrap; }
+.arrange-row .btn { flex: 1 1 30%; }
 </style>
 </head>
 <body>
 <div id="app" class="app" data-mode="still" data-ws="studio">
   <header class="topbar">
     <button id="btnSide" class="btn ghost icon-btn" title="Show or hide layers" aria-label="Show or hide layers"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.12.4" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
+    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.13.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
     <input id="docName" class="doc-name" value="Untitled" aria-label="Document name" spellcheck="false">
     <button id="btnSave" class="btn ghost" title="Save project (name it first)" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg><span class="lbl">Save</span></button>
     <button id="btnCanvas" class="chip-btn proj-btn" title="Canvas size, seed, shuffle and palette" aria-haspopup="dialog"><span>Project Settings</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -862,6 +889,7 @@ body.resizing-v #layerList { transition: none; }
     <div class="scroll">
       <div class="psec">
         <div class="sec-title">Layers <span id="harmBadge" class="badge" hidden>Harmony</span><span class="grow"></span>
+          <button id="btnVariant" class="btn ghost sm variant-btn" title="Create a variant: same look, shuffled positions, opened in a new tab"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/><circle cx="18" cy="7" r="2"/><circle cx="6" cy="17" r="2"/></svg><span>Variant</span></button>
           <button id="btnAddPt" class="btn ghost icon-btn sm" title="Add point" aria-label="Add point"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
         <ol id="layerList" class="layers"></ol>
@@ -871,6 +899,8 @@ body.resizing-v #layerList { transition: none; }
       <div id="leftDyn"></div>
     </div>
   </aside>
+
+  <nav class="doc-tabs" id="docTabs" aria-label="Open canvases"></nav>
 
   <main class="stage" id="stage">
     <div class="board" id="board"><canvas id="view"></canvas><img class="svgprev" id="svgPrev" alt="" hidden><svg id="overlay"></svg></div>
@@ -907,7 +937,7 @@ body.resizing-v #layerList { transition: none; }
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
-const GL_VERSION = '1.12.4', GL_BUILT = '2026-11-30';
+const GL_VERSION = '1.13.0', GL_BUILT = '2026-11-30';
 </script>
 <script>
 /* ── Gradient Lab · colour + math helpers ─────────────────────────────── */
@@ -1968,6 +1998,21 @@ const GLAPP = (() => {
         const a = R(0, Math.PI * 2), rad = .12 + .42 * t;
         pts.push(makePoint({ x: .5 + Math.cos(a) * rad / aspect, y: .5 + Math.sin(a) * rad, sx: R(.35, .55), sy: R(.35, .55), rot: R(0, Math.PI * 2), falloff: R(1, 1.8), pt: t, slot: i, mo: randMo(r) }));
       });
+    } else if (kind === 'spiral') {
+      // golden-angle spiral out from the centre: big soft points in the middle, smaller ones outside
+      ts.forEach((t, i) => {
+        const a = i * 2.39996 + R(-.15, .15), rad = .05 + .44 * Math.sqrt(t), s = .5 - .22 * t;
+        pts.push(makePoint({ x: .5 + Math.cos(a) * rad / aspect * 1.25, y: .5 + Math.sin(a) * rad, sx: s * R(.9, 1.1), sy: s * R(.9, 1.1), rot: a, falloff: R(1, 1.5), pt: t, slot: i, mo: randMo(r) }));
+      });
+    } else if (kind === 'grid') {
+      // an even grid with a little jitter; the palette runs corner to corner
+      const cols = Math.max(1, Math.round(Math.sqrt(n * aspect))), rows = Math.ceil(n / cols), cells = [];
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (cells.length < n) cells.push([(i + .5) / cols, (j + .5) / rows]);
+      cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+      cells.forEach(([cx, cy], i) => {
+        const s = .62 / rows;
+        pts.push(makePoint({ x: cx + R(-.04, .04) / cols, y: cy + R(-.04, .04) / rows, sx: s * aspect / cols * rows * R(.95, 1.15), sy: s * R(.95, 1.15), rot: 0, shape: 0, falloff: R(1, 1.4), pt: n > 1 ? i / (n - 1) : 0, slot: i, mo: randMo(r) }));
+      });
     } else {
       const sh = ts.slice(); for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
       sh.forEach((t, i) => { const sx = R(.35, .72); pts.push(makePoint({ x: R(.08, .92), y: R(.08, .92), sx, sy: sx * R(.7, 1.35), rot: R(0, Math.PI * 2), falloff: R(.9, 1.8), pt: t, slot: i, mo: randMo(r) })); });
@@ -2186,17 +2231,24 @@ const GLAPP = (() => {
   const projectName = () => ((prefs.projectType === 'palette' ? doc.palette.name : doc.name) || 'Untitled').trim();
   function saveProject() {
     if (!prefs.currentProject) return Promise.resolve();
+    noteTab(prefs.currentProject, { name: projectName(), type: prefs.projectType === 'palette' ? 'palette' : 'gradient', strip: projectStrip(doc) });
     return PROJ.put({ id: prefs.currentProject, type: prefs.projectType === 'palette' ? 'palette' : 'gradient', name: projectName(), openedAt: Date.now(), state: JSON.parse(JSON.stringify(doc)) }).catch(() => { });
   }
   function flushProject() { clearTimeout(saveTimer); store.set('gradientlab.session.v4', doc); return saveProject(); }
-  function startProject(type) { prefs.currentProject = 'p' + Date.now().toString(36) + uid(); prefs.projectType = type; savePrefs(); }
+  let historyReset = false;   // a new or switched project starts with its own undo history
+  function startProject(type) { prefs.currentProject = 'p' + Date.now().toString(36) + uid(); prefs.projectType = type; historyReset = true; savePrefs(); }
   function undo() { if (!undoStack.length) return; redoStack.push(committed); committed = undoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); saveProject(); }
   function redo() { if (!redoStack.length) return; undoStack.push(committed); committed = redoStack.pop(); doc = normalize(JSON.parse(committed)); afterLoad(); store.set('gradientlab.session.v4', doc); saveProject(); }
   function updateUndo() { $('#btnUndo').disabled = !undoStack.length; $('#btnRedo').disabled = !redoStack.length; }
   function loadDoc(d, keepSel) {
     doc = normalize(d);
     if (!keepSel || !selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
-    ui.drawing = null; afterLoad(); commit();
+    ui.drawing = null; afterLoad();
+    // set the baseline after loading has settled, so a fresh tab opens with nothing to undo
+    if (historyReset) { historyReset = false; undoStack = []; redoStack = []; committed = JSON.stringify(doc); updateUndo(); }
+    commit();
+    // the session copy must always match the open project, or a reload would save the wrong canvas into it
+    clearTimeout(saveTimer); store.set('gradientlab.session.v4', doc);
   }
   function afterLoad() {
     if (!selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
@@ -2890,7 +2942,7 @@ const GLAPP = (() => {
     const arranged = ui.lastArrange && ui.arrangeSig === posSig() ? ui.lastArrange : null;
     box.append(csec('Arrange points', 'arrange',
       TIP('Flow lines the points up along the palette angle, Scatter places them at random, and Bloom grows them from the centre. In Free and Wheel colour the points keep their colours. Points sets how many there are: right after an arrangement it re-arranges at the new count.'),
-      h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
+      h('div', { class: 'row arrange-row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['spiral', 'Spiral'], ['grid', 'Grid']].map(([k, l]) => h('button', { class: 'btn sm' + (arranged === k ? ' on' : ''), 'aria-pressed': String(arranged === k), onclick: () => arrangePoints(k) }, l))),
       slider({ label: 'Points', min: 1, max: 16, step: 1, get: () => doc.points.length, set: v => setPointCount(v), onCommit: () => buildInspector() }),
       slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v }),
       slider({ label: 'Magnet', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%', get: () => doc.magnet, set: v => doc.magnet = v }),
@@ -3799,6 +3851,93 @@ const GLAPP = (() => {
     requestAnimationFrame(layoutBoard);
   }
   document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  /* ── Canvas tabs ──
+     Every open project is a tab above the canvas, like documents in Photoshop. Closing a tab
+     only closes it; the project file stays on the main menu. Each tab keeps its own undo history. */
+  const tabMeta = new Map(), histories = new Map();
+  if (!Array.isArray(prefs.openTabs)) prefs.openTabs = [];
+  function noteTab(id, meta) {
+    tabMeta.set(id, Object.assign(tabMeta.get(id) || {}, meta));
+    if (!prefs.openTabs.includes(id)) { prefs.openTabs.push(id); savePrefs(); }
+    renderTabs();
+  }
+  function renderTabs() {
+    const bar = $('#docTabs'); if (!bar) return;
+    bar.innerHTML = '';
+    const ids = prefs.openTabs.filter(id => tabMeta.has(id) || id === prefs.currentProject);
+    ids.forEach((id, i) => {
+      const m = tabMeta.get(id) || { name: 'Untitled' }, on = id === prefs.currentProject;
+      const x = ids.length > 1 ? h('button', { class: 'dt-x', 'aria-label': `Close ${m.name}`, title: 'Close tab (the project stays on the main menu)', html: '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>' }) : null;
+      const tab = h('div', { class: 'dt' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on), tabindex: 0, draggable: 'true', title: m.name + (m.type === 'palette' ? ' · Palette Maker' : '') },
+        h('span', { class: 'dt-strip' + (m.strip ? '' : ' blank'), style: m.strip ? `background:${m.strip}` : '' }),
+        h('span', { class: 'dt-name' }, m.name || 'Untitled'), m.type === 'palette' ? h('span', { class: 'dt-kind' }, 'Palette') : null, x);
+      tab.addEventListener('click', e => { if (e.target.closest('.dt-x')) { e.stopPropagation(); closeTab(id); return; } switchToProject(id); });
+      tab.addEventListener('auxclick', e => { if (e.button === 1 && ids.length > 1) { e.preventDefault(); closeTab(id); } });
+      tab.addEventListener('keydown', e => { if (e.key === 'Enter') switchToProject(id); });
+      tab.addEventListener('dragstart', e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tab', id); tab.classList.add('dragging'); });
+      tab.addEventListener('dragend', () => tab.classList.remove('dragging'));
+      tab.addEventListener('dragover', e => { e.preventDefault(); tab.classList.add('drop'); });
+      tab.addEventListener('dragleave', () => tab.classList.remove('drop'));
+      tab.addEventListener('drop', e => {
+        e.preventDefault(); tab.classList.remove('drop');
+        const from = e.dataTransfer.getData('text/x-tab'); if (!from || from === id) return;
+        const list = prefs.openTabs.filter(t => t !== from); list.splice(list.indexOf(id), 0, from); prefs.openTabs = list; savePrefs(); renderTabs();
+      });
+      bar.append(tab);
+    });
+    bar.append(h('button', { class: 'dt-new', title: 'New canvas in a new tab', 'aria-label': 'New canvas', onclick: newTab, html: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>' }));
+    const on = bar.querySelector('.dt.on'); if (on && on.scrollIntoViewIfNeeded) on.scrollIntoViewIfNeeded(false);
+  }
+  async function switchToProject(id) {
+    if (id === prefs.currentProject) { if (prefs.projectType === 'palette' && !makerOpen) openMaker(); return; }
+    await flushProject();
+    histories.set(prefs.currentProject, { undo: undoStack, redo: redoStack });
+    const full = await PROJ.get(id).catch(() => null);
+    if (!full || !full.state) { prefs.openTabs = prefs.openTabs.filter(t => t !== id); savePrefs(); renderTabs(); toast('That project could not be opened.', 'warn'); return; }
+    prefs.currentProject = full.id; prefs.projectType = full.type === 'palette' ? 'palette' : 'gradient'; savePrefs();
+    historyReset = true; loadDoc(full.state); fitView();
+    const hst = histories.get(id); if (hst) { undoStack = hst.undo; redoStack = hst.redo; updateUndo(); }
+    if (ui.kfSel) ui.kfSel = null;
+    if (prefs.projectType === 'palette') { if (!makerOpen) openMaker(); else renderMakerPage(); } else if (makerOpen) closeMaker();
+    saveProject();
+  }
+  async function closeTab(id) {
+    const ids = prefs.openTabs; if (ids.length <= 1) return;
+    const i = ids.indexOf(id);
+    if (id === prefs.currentProject) await switchToProject(ids[i + 1] || ids[i - 1]);
+    prefs.openTabs = prefs.openTabs.filter(t => t !== id); histories.delete(id); savePrefs(); renderTabs();
+  }
+  async function newTab() {
+    await flushProject();
+    histories.set(prefs.currentProject, { undo: undoStack, redo: redoStack });
+    const d = defaultDoc(); d.w = doc.w; d.h = doc.h; d.name = 'Untitled';
+    startProject('gradient'); loadDoc(d); fitView();
+    if (makerOpen) closeMaker();
+    saveProject(); toast('New canvas. Draw with the Gradient tool (G), or double-click to add points.');
+  }
+  // Create Variant: the same look with the points shuffled, saved as its own project in a new tab
+  async function createVariant() {
+    if (!doc.points.length) { toast('Add a few points first, then make a variant.'); return; }
+    await flushProject();
+    histories.set(prefs.currentProject, { undo: undoStack, redo: redoStack });
+    const v = JSON.parse(JSON.stringify(doc)), r = Math.random, R = (a, b) => a + (b - a) * r();
+    // swap positions between points, then nudge each one, so the colours and shapes stay but the layout changes
+    const spots = v.points.map(p => ({ x: p.x, y: p.y }));
+    for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+    v.points.forEach((p, i) => {
+      const nx = clamp(spots[i].x + R(-.12, .12), -.1, 1.1), ny = clamp(spots[i].y + R(-.12, .12), -.1, 1.1);
+      const dx = nx - p.x, dy = ny - p.y, dr = p.shape === 2 ? R(-.25, .25) : R(-.6, .6), k = R(.88, 1.14);
+      p.x = nx; p.y = ny; p.rot += dr; p.sx = clamp(p.sx * k, .005, 4); p.sy = clamp(p.sy * k * R(.94, 1.06), .005, 4); p.mo = randMo();
+      (p.keys || []).forEach(q => { q.x += dx; q.y += dy; q.rot += dr; q.sx = clamp(q.sx * k, .005, 4); q.sy = clamp(q.sy * k, .005, 4); });
+    });
+    const base = (doc.name || 'Untitled').replace(/ variant \d+$/, '');
+    const n = 1 + [...tabMeta.values()].filter(m => (m.name || '').startsWith(base + ' variant')).length;
+    v.name = `${base} variant ${n}`;
+    startProject('gradient'); loadDoc(v); fitView();
+    saveProject(); toast(`Made “${v.name}” in a new tab. Press Variant again for another.`);
+  }
+  $('#btnVariant').onclick = createVariant;
+
   /* ── Layout for big screens: panel widths, which side the layers sit on, layer list height ── */
   const PANEL_W = { left: [236, 200, 520], right: [304, 260, 600] };   // default, min, max
   function applyLayout() {
@@ -4455,13 +4594,8 @@ const GLAPP = (() => {
     const box = h('section', { class: 'wl-recent', hidden: true }, head, bulk, rows);
     const open = async rec => {
       if (rec.id === prefs.currentProject) { continueProject(); return; }
-      await flushProject();
-      const full = await PROJ.get(rec.id).catch(() => null);
-      if (!full || !full.state) { toast('That project could not be opened.', 'warn'); return; }
-      prefs.currentProject = full.id; prefs.projectType = full.type === 'palette' ? 'palette' : 'gradient'; savePrefs();
-      closeWelcome(); loadDoc(full.state); fitView();
-      if (prefs.projectType === 'palette') openMaker();
-      saveProject(); toast(`Opened “${full.name}”.`);
+      closeWelcome(); await switchToProject(rec.id);
+      toast(`Opened “${rec.name || 'Untitled'}” in a tab.`);
     };
     // deleting is permanent, so it always asks first and names what goes
     const confirmDelete = recs => {
@@ -4474,7 +4608,8 @@ const GLAPP = (() => {
         foot: [h('button', { class: 'btn', onclick: () => m.close() }, 'Cancel'),
           h('button', { class: 'btn danger-solid', onclick: async () => {
             m.close();
-            for (const r of recs) await PROJ.del(r.id).catch(() => { });
+            for (const r of recs) { await PROJ.del(r.id).catch(() => { }); tabMeta.delete(r.id); histories.delete(r.id); }
+            prefs.openTabs = prefs.openTabs.filter(t => !recs.some(r => r.id === t)); savePrefs(); renderTabs();
             if (hasCur) { startProject('gradient'); loadDoc(defaultDoc()); }
             toast(one ? `Deleted “${recs[0].name || 'Untitled'}”.` : `Deleted ${recs.length} projects.`);
             selecting = false; picked.clear();
@@ -4673,7 +4808,7 @@ const GLAPP = (() => {
         search,
         srcSeg,
         impRow,
-        h('div', { class: 'pal-opts' }, h('span', { class: 'glabel' }, 'Arrange'), pickSeg([['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['keep', 'Keep my points']], layout, v => { layout = ui.palLayout = v; }),
+        h('div', { class: 'pal-opts' }, h('span', { class: 'glabel' }, 'Arrange'), pickSeg([['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['spiral', 'Spiral'], ['grid', 'Grid'], ['keep', 'Keep my points']], layout, v => { layout = ui.palLayout = v; }),
           h('label', { class: 'check' }, h('span', { class: 'switch' }, dark, h('span')), 'Dark stage')),
         count, grid],
     });
@@ -4829,6 +4964,10 @@ const GLAPP = (() => {
   applyLayout();
   setMode(ui.mode, true);
   stage.dataset.tool = ui.tool; renderToolbar();
+  PROJ.all().then(list => {
+    list.forEach(r => { if (prefs.openTabs.includes(r.id)) tabMeta.set(r.id, { name: r.name || 'Untitled', type: r.type, strip: projectStrip(r.state || {}) }); });
+    prefs.openTabs = prefs.openTabs.filter(id => tabMeta.has(id) || id === prefs.currentProject); savePrefs(); renderTabs();
+  }).catch(() => renderTabs());
   refreshAll();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
   window.addEventListener('resize', () => { closePop(); placeThumb($('#modeSeg')); placeThumb($('#tabs')); });
