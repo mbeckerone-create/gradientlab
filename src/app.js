@@ -2711,6 +2711,9 @@ const GLAPP = (() => {
       if (on) setTimeout(() => settings.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 380);
     }
     const hasWork = doc.points.length > 0;
+    const recent = recentProjects();
+    const projIn = h('input', { type: 'file', accept: '.json,.gradientlab,application/json', multiple: true, hidden: true });
+    projIn.addEventListener('change', () => { const fs = [...projIn.files]; projIn.value = ''; if (fs.length) recent.importFiles(fs); });
     el.append(h('div', { class: 'wl' },
       h('div', { class: 'wl-brand' }, h('span', { class: 'logo' }), h('b', {}, 'Gradient Lab'), h('span', { class: 'ver mono' }, 'v' + GL_VERSION), h('span', { class: 'grow' }), h('button', { class: 'btn ghost sm wl-theme', onclick: toggleTheme })),
       h('div', { class: 'wl-hero' }, h('h1', {}, 'Welcome'), h('p', { class: 'wl-lede' }, SUBTITLES[subIdx])),
@@ -2718,8 +2721,9 @@ const GLAPP = (() => {
       settings,
       h('div', { class: 'wl-links' },
         hasWork ? h('button', { class: 'btn ghost', onclick: continueProject }, `Continue “${projectName()}”`) : null,
-        h('button', { class: 'btn ghost', onclick: () => { closeWelcome(); openLibrary(); } }, 'Mesh Library')),
-      recentProjects()));
+        h('button', { class: 'btn ghost', onclick: () => { closeWelcome(); openLibrary(); } }, 'Mesh Library'),
+        h('button', { class: 'btn ghost', title: 'Open a .gradientlab.json project file', onclick: () => projIn.click() }, 'Import project file')),
+      recent, projIn));
   }
   function continueProject() { closeWelcome(); if (prefs.projectType === 'palette') openMaker(); saveProject(); }
   // Recent projects: name, type, last opened. Newest first, five rows tall, scrolls for more.
@@ -2740,7 +2744,29 @@ const GLAPP = (() => {
     } catch { return null; }
   }
   function recentProjects() {
-    const TRASH = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+    const DOTS = '<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>';
+    const slug = n => (String(n || '').trim().replace(/[^\w\-]+/g, '-').replace(/^-+|-+$/g, '') || 'project');
+    // the full record (the open project is saved first so the copy or export is up to date)
+    const fullRecord = async rec => { if (rec.id === prefs.currentProject) await flushProject(); return PROJ.get(rec.id).catch(() => null); };
+    const duplicate = async rec => {
+      const full = await fullRecord(rec); if (!full) { toast('That project could not be read.', 'warn'); return; }
+      const copy = Object.assign({}, full, { id: 'p' + Date.now().toString(36) + uid(), name: (full.name || 'Untitled') + ' copy', openedAt: Date.now() });
+      if (copy.state) copy.state.name = copy.name;
+      await PROJ.put(copy).catch(() => { }); toast(`Duplicated as “${copy.name}”.`); refresh();
+    };
+    const exportFile = async rec => {
+      const full = await fullRecord(rec); if (!full) { toast('That project could not be read.', 'warn'); return; }
+      const file = { format: 'gradient-lab-project', version: 1, app: GL_VERSION, name: full.name || 'Untitled', type: full.type === 'palette' ? 'palette' : 'gradient', savedAt: new Date().toISOString(), state: full.state };
+      GL_EXPORT.download(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), `${slug(file.name)}.gradientlab.json`);
+      toast(`Exported “${file.name}”.`);
+    };
+    const rowMenu = (btn, rec) => {
+      const item = (label, fn, danger) => h('button', { class: 'menu-item' + (danger ? ' danger' : ''), role: 'menuitem', onclick: () => { closePop(); fn(); } }, h('span', {}, label));
+      openPop(btn, [h('div', { class: 'menu', role: 'menu', 'aria-label': rec.name || 'Project' },
+        item('Duplicate', () => duplicate(rec)),
+        item('Export project file', () => exportFile(rec)),
+        item('Delete…', () => confirmDelete([rec]), true))], 'pop-menu');
+    };
     const rows = h('div', { class: 'wl-rows', role: 'list' });
     let selecting = false, picked = new Set(), all = [];
     const selBtn = h('button', { class: 'wl-head-btn' }, 'Select');
@@ -2793,8 +2819,8 @@ const GLAPP = (() => {
       rows.innerHTML = ''; box.classList.toggle('selecting', selecting);
       all.forEach(rec => {
         const cur = rec.id === prefs.currentProject, bg = projectStrip(rec.state || {}), on = picked.has(rec.id);
-        const del = h('button', { class: 'wl-del', title: 'Delete this project', 'aria-label': `Delete ${rec.name || 'Untitled'}`, html: TRASH,
-          onclick: e => { e.stopPropagation(); confirmDelete([rec]); } });
+        const del = h('button', { class: 'wl-del', title: 'More', 'aria-haspopup': 'menu', 'aria-label': `More actions for ${rec.name || 'Untitled'}`, html: DOTS,
+          onclick: e => { e.stopPropagation(); rowMenu(e.currentTarget, rec); } });
         const tick = selecting ? h('span', { class: 'wl-tick' + (on ? ' on' : ''), 'aria-hidden': 'true' }) : null;
         const act = () => { if (selecting) { on ? picked.delete(rec.id) : picked.add(rec.id); fill(all); } else open(rec); };
         rows.append(h('div', { class: 'wl-row' + (cur ? ' cur' : '') + (on ? ' picked' : ''), role: selecting ? 'checkbox' : 'listitem', 'aria-checked': selecting ? String(on) : null, tabindex: 0, title: selecting ? 'Select' : `Open ${rec.name}`, onclick: act, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || (selecting && e.key === ' '))) { e.preventDefault(); act(); } } },
@@ -2806,6 +2832,25 @@ const GLAPP = (() => {
       renderBulk();
     };
     const refresh = () => PROJ.all().then(fill).catch(() => { box.hidden = true; });
+    // import project files (.gradientlab.json, or a bare saved document); one file opens straight away
+    box.importFiles = async files => {
+      const added = [];
+      for (const f of files) {
+        try {
+          const j = JSON.parse(await f.text());
+          const isWrapped = j && j.format === 'gradient-lab-project' && j.state;
+          const state = isWrapped ? j.state : (j && Array.isArray(j.points) ? j : null);
+          if (!state) throw new Error('not a project');
+          const name = String((isWrapped && j.name) || state.name || f.name.replace(/(\.gradientlab)?\.json$/i, '') || 'Imported').slice(0, 80);
+          const clean = normalize(state); clean.name = name;
+          const rec = { id: 'p' + Date.now().toString(36) + uid(), name, type: (isWrapped ? j.type : null) === 'palette' ? 'palette' : 'gradient', openedAt: Date.now() + added.length, state: JSON.parse(JSON.stringify(clean)) };
+          await PROJ.put(rec); added.push(rec);
+        } catch (e) { toast(`“${f.name}” isn’t a Gradient Lab project file.`, 'warn'); }
+      }
+      if (!added.length) return;
+      if (added.length === 1) { toast(`Imported “${added[0].name}”.`); open(added[0]); }
+      else { toast(`Imported ${added.length} projects.`); refresh(); }
+    };
     refresh();
     return box;
   }

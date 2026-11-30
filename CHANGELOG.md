@@ -8,6 +8,16 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.12.1 · 2026-11-30
+
+- **Project menu:** each project on the main menu has a ⋯ menu in place of the trash button.
+  - **Duplicate** makes a copy named "… copy" at the top of the list.
+  - **Export project file** saves a `.gradientlab.json` file you can back up or share.
+  - **Delete…** asks first, as before.
+- **Import project file** on the main menu opens `.gradientlab.json` files (or a plain saved document).
+  - One file opens straight away; several are added to the list.
+  - A file that isn't a project gets a clear message.
+
 ## 1.12.0 · 2026-11-30
 
 Built for bigger screens.
