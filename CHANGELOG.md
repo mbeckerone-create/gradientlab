@@ -8,6 +8,12 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.12.3 · 2026-11-30
+
+- **Right-click a warp pin to delete it.** Undo brings it back.
+- **Right-click a warp grid point** to put it back where it started.
+- Hovering a pin or grid point shows these hints.
+
 ## 1.12.2 · 2026-11-30
 
 - **Pen mode:**

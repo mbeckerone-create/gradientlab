@@ -664,12 +664,12 @@ const GLAPP = (() => {
           if (j < N - 1) { const b = P(i, j + 1); s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }
         }
         s += '</g>';
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = P(i, j); s += `<circle class="ov-gpt" data-h="gpt" data-k="${j * N + i}" cx="${a[0]}" cy="${a[1]}" r="6"/>`; }
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = P(i, j); s += `<circle class="ov-gpt" data-h="gpt" data-k="${j * N + i}" cx="${a[0]}" cy="${a[1]}" r="6"><title>Drag to bend · right-click to reset</title></circle>`; }
       } else {
         w.pins.forEach((p, k) => {
           const ox = p.ox * bw, oy = p.oy * bh, dx = (p.ox + p.dx) * bw, dy = (p.oy + p.dy) * bh;
           s += `<circle class="ov-dash" cx="${dx}" cy="${dy}" r="${p.radius * bh}"/><line class="ov-axis" x1="${ox}" y1="${oy}" x2="${dx}" y2="${dy}"/><circle cx="${ox}" cy="${oy}" r="2.5" fill="#fff"/>`;
-          s += `<circle class="ov-pin" data-h="pin" data-k="${k}" cx="${dx}" cy="${dy}" r="7"/>`;
+          s += `<circle class="ov-pin" data-h="pin" data-k="${k}" cx="${dx}" cy="${dy}" r="7"><title>Drag to push · right-click to delete</title></circle>`;
         });
       }
       overlay.innerHTML = s; return;
@@ -950,6 +950,16 @@ const GLAPP = (() => {
     }
     commit(); renderLayers(); buildInspectorIfStructural();
   }
+  // right-click a warp pin to delete it; right-click a grid lattice point to put it back where it started
+  stage.addEventListener('contextmenu', e => {
+    const hEl = e.target.closest('[data-h="pin"], [data-h="gpt"]');
+    if (!hEl) return;
+    e.preventDefault(); drag = null;
+    const k = +hEl.dataset.k;
+    if (hEl.dataset.h === 'pin') { doc.warp.pins.splice(k, 1); toast(doc.warp.pins.length ? 'Pin deleted.' : 'Pin deleted. Click the canvas to drop a new one.'); }
+    else { const g = doc.warp.gridPoints[k]; if (g) { g.dx = 0; g.dy = 0; } }
+    changed(); commit();
+  });
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
   stage.addEventListener('dblclick', e => {
