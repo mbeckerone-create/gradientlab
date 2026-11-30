@@ -15,6 +15,10 @@ Built for bigger screens.
 - **Resizable panels:** drag the inner edge of the layers panel or the settings panel to make it wider or narrower. Double-click the edge to reset it. Your sizes are remembered.
 - **Layers on the right:** Settings › Layers panel › Right swaps the two side panels, with a smooth animation. Reset panel sizes is there too.
 - **Point settings bar:** the bar between the layer list and the point controls now reads Point settings. Drag it down to show more layers, never fewer than eight. Double-click it to reset, or use the arrow keys when it has focus.
+- **Delete projects:** on the main menu, every project row has a trash button.
+  - **Select** in the list header lets you tick several projects (or Select all) and delete them together.
+  - It always asks first and says it can't be undone.
+  - The project you have open can be deleted too, and a blank project takes its place.
 - **Handles fade when you leave the canvas:** two seconds after the mouse leaves, the point handles fade out slowly, and they come back as soon as you return. Turn it off in Settings › Canvas.
 
 ## 1.11.0 · 2026-11-30

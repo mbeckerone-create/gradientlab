@@ -2740,10 +2740,13 @@ const GLAPP = (() => {
     } catch { return null; }
   }
   function recentProjects() {
+    const TRASH = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
     const rows = h('div', { class: 'wl-rows', role: 'list' });
-    const box = h('section', { class: 'wl-recent', hidden: true },
-      h('div', { class: 'wl-recent-head' }, h('span', {}, 'Recent projects'), h('span', {}, 'Type'), h('span', {}, 'Last opened')),
-      rows);
+    let selecting = false, picked = new Set(), all = [];
+    const selBtn = h('button', { class: 'wl-head-btn' }, 'Select');
+    const head = h('div', { class: 'wl-recent-head' }, h('span', {}, 'Recent projects'), h('span', {}, 'Type'), h('span', {}, 'Last opened'), selBtn);
+    const bulk = h('div', { class: 'wl-bulk', hidden: true });
+    const box = h('section', { class: 'wl-recent', hidden: true }, head, bulk, rows);
     const open = async rec => {
       if (rec.id === prefs.currentProject) { continueProject(); return; }
       await flushProject();
@@ -2754,21 +2757,53 @@ const GLAPP = (() => {
       if (prefs.projectType === 'palette') openMaker();
       saveProject(); toast(`Opened “${full.name}”.`);
     };
-    const fill = list => {
-      rows.innerHTML = '';
-      list.sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)).forEach(rec => {
-        const cur = rec.id === prefs.currentProject, bg = projectStrip(rec.state || {});
-        const del = cur ? null : h('button', { class: 'wl-del', title: 'Delete this project', 'aria-label': `Delete ${rec.name}`, html: '×', onclick: async e => {
-          e.stopPropagation();
-          if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = 'Delete?'; setTimeout(() => { if (del.isConnected) { del.classList.remove('armed'); del.textContent = '×'; } }, 2500); return; }
-          await PROJ.del(rec.id).catch(() => { }); toast(`Deleted “${rec.name}”.`); refresh();
-        } });
-        rows.append(h('div', { class: 'wl-row' + (cur ? ' cur' : ''), role: 'listitem', tabindex: 0, title: `Open ${rec.name}`, onclick: () => open(rec), onkeydown: e => { if (e.target === e.currentTarget && e.key === 'Enter') open(rec); } },
-          h('span', { class: 'wl-row-name' }, h('span', { class: 'wl-row-strip' + (bg ? '' : ' blank'), style: bg ? `background:${bg}` : '' }), h('b', {}, rec.name || 'Untitled'), cur ? h('span', { class: 'tag' }, 'current') : null),
-          h('span', { class: 'wl-type ' + rec.type }, rec.type === 'palette' ? 'Palette Maker' : 'Gradient Maker'),
-          h('span', { class: 'wl-when' }, fmtWhen(rec.openedAt || Date.now())), del));
+    // deleting is permanent, so it always asks first and names what goes
+    const confirmDelete = recs => {
+      if (!recs.length) return;
+      const one = recs.length === 1, hasCur = recs.some(r => r.id === prefs.currentProject);
+      const m = openModal({
+        title: one ? `Delete “${recs[0].name || 'Untitled'}”?` : `Delete ${recs.length} projects?`, narrow: true,
+        body: [h('p', { class: 'muted' }, `${one ? 'This project is' : 'These projects are'} removed from this browser for good. This can’t be undone.`),
+          hasCur ? h('p', { class: 'muted' }, 'The project you have open is included, so a new blank project starts in its place.') : null].filter(Boolean),
+        foot: [h('button', { class: 'btn', onclick: () => m.close() }, 'Cancel'),
+          h('button', { class: 'btn danger-solid', onclick: async () => {
+            m.close();
+            for (const r of recs) await PROJ.del(r.id).catch(() => { });
+            if (hasCur) { startProject('gradient'); loadDoc(defaultDoc()); }
+            toast(one ? `Deleted “${recs[0].name || 'Untitled'}”.` : `Deleted ${recs.length} projects.`);
+            selecting = false; picked.clear();
+            if (hasCur) openWelcome(); else refresh();
+          } }, one ? 'Delete project' : `Delete ${recs.length} projects`)]
       });
-      box.hidden = !list.length;
+    };
+    const renderBulk = () => {
+      bulk.hidden = !selecting; bulk.innerHTML = '';
+      selBtn.textContent = selecting ? 'Cancel' : 'Select';
+      if (!selecting) return;
+      const allPicked = all.length && picked.size === all.length;
+      bulk.append(
+        h('button', { class: 'btn sm ghost', onclick: () => { picked = allPicked ? new Set() : new Set(all.map(r => r.id)); fill(all); } }, allPicked ? 'Select none' : 'Select all'),
+        h('span', { class: 'hint' }, picked.size ? `${picked.size} selected` : 'Tick the projects to delete'),
+        h('span', { class: 'grow' }),
+        h('button', { class: 'btn sm danger-solid', disabled: picked.size ? null : true, onclick: () => confirmDelete(all.filter(r => picked.has(r.id))) }, picked.size ? `Delete ${picked.size}` : 'Delete'));
+    };
+    selBtn.onclick = () => { selecting = !selecting; picked.clear(); fill(all); };
+    const fill = list => {
+      all = list.sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0));
+      rows.innerHTML = ''; box.classList.toggle('selecting', selecting);
+      all.forEach(rec => {
+        const cur = rec.id === prefs.currentProject, bg = projectStrip(rec.state || {}), on = picked.has(rec.id);
+        const del = h('button', { class: 'wl-del', title: 'Delete this project', 'aria-label': `Delete ${rec.name || 'Untitled'}`, html: TRASH,
+          onclick: e => { e.stopPropagation(); confirmDelete([rec]); } });
+        const tick = selecting ? h('span', { class: 'wl-tick' + (on ? ' on' : ''), 'aria-hidden': 'true' }) : null;
+        const act = () => { if (selecting) { on ? picked.delete(rec.id) : picked.add(rec.id); fill(all); } else open(rec); };
+        rows.append(h('div', { class: 'wl-row' + (cur ? ' cur' : '') + (on ? ' picked' : ''), role: selecting ? 'checkbox' : 'listitem', 'aria-checked': selecting ? String(on) : null, tabindex: 0, title: selecting ? 'Select' : `Open ${rec.name}`, onclick: act, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || (selecting && e.key === ' '))) { e.preventDefault(); act(); } } },
+          h('span', { class: 'wl-row-name' }, tick, h('span', { class: 'wl-row-strip' + (bg ? '' : ' blank'), style: bg ? `background:${bg}` : '' }), h('b', {}, rec.name || 'Untitled'), cur ? h('span', { class: 'tag' }, 'current') : null),
+          h('span', { class: 'wl-type ' + rec.type }, rec.type === 'palette' ? 'Palette Maker' : 'Gradient Maker'),
+          h('span', { class: 'wl-when' }, fmtWhen(rec.openedAt || Date.now())), selecting ? h('span') : del));
+      });
+      box.hidden = !all.length;
+      renderBulk();
     };
     const refresh = () => PROJ.all().then(fill).catch(() => { box.hidden = true; });
     refresh();
