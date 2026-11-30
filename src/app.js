@@ -113,6 +113,7 @@ const GLAPP = (() => {
       blur: { on: false, amount: .25 },
       glow: { on: false, intensity: .5, threshold: .62, knee: .25, radius: .3, tint: '#ffffff' },
       liquid: { on: false, amount: .45, scale: 2.4, angle: -35, stretch: .55, detail: .5, shine: .25, speed: 1, seed: 7 },
+      layers: [],
       shimmer: { on: false, amount: .55, angle: 24, width: .16, soft: .7, spacing: 1, pos: .3, speed: 2, sparkle: .25, mask: .4, tint: '#ffffff' },
       bars: { on: false, count: 7, angle: -28, gap: .04, soft: .3, depth: .5, offset: .18, mirror: 'alt', gapDark: .85, slide: .1, slideSpeed: 1 },
       bands: { on: false, steps: 6 },
@@ -156,6 +157,8 @@ const GLAPP = (() => {
     const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 5, .25) };
     const g = d.glow || {}; o.glow = { on: bool(g.on, false), intensity: num(g.intensity, 0, 3, .5), threshold: num(g.threshold, 0, 1, .62), knee: num(g.knee, 0, .5, .25), radius: num(g.radius, 0, 1, .3), tint: M.validHex(g.tint, '#ffffff') };
     const lq = d.liquid || {}; o.liquid = { on: bool(lq.on, false), amount: num(lq.amount, 0, 1.5, .45), scale: num(lq.scale, .5, 8, 2.4), angle: num(lq.angle, -180, 180, -35), stretch: num(lq.stretch, 0, 1, .55), detail: num(lq.detail, 0, 1, .5), shine: num(lq.shine, 0, 1, .25), speed: Math.round(num(lq.speed, 0, 4, 1)), seed: Math.round(num(lq.seed, 0, 999, 7)) };
+    // text and texture layers above the gradient (see layers.js)
+    o.layers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 12).map(L => GL_LAYERS.normalize(L)).filter(Boolean);
     const sh = d.shimmer || {}; o.shimmer = { on: bool(sh.on, false), amount: num(sh.amount, 0, 1.5, .55), angle: num(sh.angle, -90, 90, 24), width: num(sh.width, .01, .8, .16), soft: num(sh.soft, 0, 1, .7), spacing: num(sh.spacing, .3, 3, 1), pos: num(sh.pos, 0, 1, .3), speed: Math.round(num(sh.speed, 1, 8, 2)), sparkle: num(sh.sparkle, 0, 1, .25), mask: num(sh.mask, 0, 1, .4), tint: M.validHex(sh.tint, '#ffffff') };
     const br = d.bars || {}; o.bars = { on: bool(br.on, false), count: Math.round(num(br.count, 2, 40, 7)), angle: num(br.angle, -90, 90, -28), gap: num(br.gap, 0, .6, .04), soft: num(br.soft, 0, 1, .3), depth: num(br.depth, 0, 1, .5), offset: num(br.offset, 0, 1, .18), mirror: ['off', 'alt', 'inside', 'all'].includes(br.mirror) ? br.mirror : 'alt', gapDark: num(br.gapDark, 0, 1, .85), slide: num(br.slide, 0, .5, .1), slideSpeed: Math.round(num(br.slideSpeed, 1, 4, 1)) };
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
@@ -520,7 +523,8 @@ const GLAPP = (() => {
       bars: Object.assign({}, d.bars, { offsetNow: d.bars.offset + (mo ? d.bars.slide * Math.sin(TAU * d.bars.slideSpeed * t / m.loop) : 0) }),
       glow: Object.assign({}, d.glow, { tintRgb: M.hexToSrgb(d.glow.tint) || [1, 1, 1] }),
       adj: d.adj, contrast: d.contrast, bands: d.bands, vignette: d.vignette,
-      floor: mo ? m.floor : 0, grain: d.grain, grainSeed: mo && m.grainMove ? Math.floor(t * m.grainFps) : 0
+      floor: mo ? m.floor : 0, grain: d.grain, grainSeed: mo && m.grainMove ? Math.floor(t * m.grainFps) : 0,
+      layers: d.layers || [], t, motion: mo, loop: m.loop, bgRgb: M.hexToSrgb(d.bg) || [0, 0, 0]
     };
   }
 
@@ -612,6 +616,7 @@ const GLAPP = (() => {
     outNote();
   }
 
+  GL_LAYERS.onReady(() => { requestRender(); if (selLayer()) drawOverlay(); });
   /* ── Output: a clean live feed for screens, capture and NDI ──
      Output windows (and the desktop app's NDI sender) listen on a BroadcastChannel. They say hello and
      ping every second; while one is listening, the editor sends the doc whenever it changes, plus the
@@ -783,6 +788,19 @@ const GLAPP = (() => {
       overlay.innerHTML = s; return;
     }
     if (hideHandles) { overlay.innerHTML = ''; return; }
+    const SL = selLayer();
+    if (SL) {
+      // the selected text layer: its box, a move handle and a rotate handle (textures cover the canvas, so none)
+      if (SL.type === 'text') {
+        const b = GL_LAYERS.bounds(SL, doc.w, doc.h), cx = SL.x * bw, cy = SL.y * bh, W = b.w * bw, H = b.h * bh, deg = SL.rot * 180 / Math.PI;
+        s += `<g class="ov-layer" transform="translate(${cx} ${cy}) rotate(${deg})">`;
+        if (!b.full) s += `<rect class="ov-lbox" data-h="lyr" x="${-(b.ax != null ? b.ax : .5) * W}" y="${-H / 2}" width="${W}" height="${H}"><title>Drag to move</title></rect>`;
+        const rh = (b.full ? 34 : H / 2 + 26);
+        s += `<line class="ov-axis" x1="0" y1="${-rh + 8}" x2="0" y2="${b.full ? 0 : -H / 2}"/><circle class="ov-grip" data-h="lyrrot" cx="0" cy="${-rh}" r="6"><title>Drag to rotate · Shift snaps</title></circle>`;
+        s += `<circle class="ov-lmove" data-h="lyr" cx="0" cy="0" r="8"><title>Drag to move</title></circle></g>`;
+      }
+      overlay.innerHTML = s; return;
+    }
     const p = selPt();
     if (p && ui.drawing && ui.drawing.id === p.id) {
       const vs = p.custom.verts.map(v => fromLocal(p, v[0], v[1]));
@@ -957,10 +975,15 @@ const GLAPP = (() => {
       drag = { type: 'create', id: p.id, X0: X, Y0: Y, moved: false };
       renderLayers(); drawOverlay(); requestRender(); e.preventDefault(); return;
     }
+    if (hEl && e.button === 0 && (hEl.dataset.h === 'lyr' || hEl.dataset.h === 'lyrrot') && selLayer()) {
+      const L = selLayer();
+      drag = hEl.dataset.h === 'lyr' ? { type: 'lyr', ox: X - L.x * ui.bw, oy: Y - L.y * ui.bh } : { type: 'lyrrot' };
+      e.preventDefault(); return;
+    }
     if (hEl && e.button === 0) {
       const type = hEl.dataset.h;
       if (type === 'pt') {
-        const id = hEl.dataset.id; const changed = ui.sel !== id; ui.sel = id; ui.gizmoOff = false;
+        const id = hEl.dataset.id; const changed = ui.sel !== id || !!ui.lsel; ui.sel = id; ui.lsel = null; ui.gizmoOff = false;
         const p = selPt(); drag = { type, ox: X - p.x * ui.bw, oy: Y - p.y * ui.bh };
         if (changed) { renderLayers(); buildInspector(); }
         drawOverlay();
@@ -984,6 +1007,8 @@ const GLAPP = (() => {
         ui.panX = drag.px + dx; ui.panY = drag.py + dy; layoutBoard(); return;
       }
       case 'pt': p.x = (X - drag.ox) / ui.bw; p.y = (Y - drag.oy) / ui.bh; break;
+      case 'lyr': { const L = selLayer(); if (L) { L.x = (X - drag.ox) / ui.bw; L.y = (Y - drag.oy) / ui.bh; } break; }
+      case 'lyrrot': { const L = selLayer(); if (L) { let a = Math.atan2(Y - L.y * ui.bh, X - L.x * ui.bw) + Math.PI / 2; if (e.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); L.rot = Math.atan2(Math.sin(a), Math.cos(a)); } break; }
       case 'create': {
         // drawing a new point: the press is its centre, the drag sets its size (Shift keeps it round)
         const dx = X - drag.X0, dy = Y - drag.Y0;
@@ -1054,6 +1079,7 @@ const GLAPP = (() => {
     }
     if (d.type === 'pan') {
       if (d.moved) return;
+      if (ui.lsel && !ui.drawing) { selectLayer(null); return; }
       if (!ui.drawing && !doc.warp.on && !ui.gizmoOff && selPt()) { ui.gizmoOff = true; overlay.classList.add('gz-off'); }
       if (!inBoard(d.X, d.Y)) return;
       if (ui.drawing) { addVertex(d.X, d.Y); return; }
@@ -1318,6 +1344,107 @@ const GLAPP = (() => {
   }
   const noPoint = () => sec(null, h('div', { class: 'empty' }, 'No point selected. Click a layer, a numbered handle on the canvas, or double-click the canvas to add a point.'));
 
+  /* ── Layer settings (left panel, when a text or texture layer is selected) ── */
+  function layerPanel(L) {
+    const pct = v => Math.round(v * 100) + '%', deg = v => Math.round(v) + '°';
+    const rotSlider = slider({ label: 'Rotation', min: -180, max: 180, step: 1, fmt: deg, get: () => L.rot * 180 / Math.PI, set: v => L.rot = v * Math.PI / 180 });
+    const common = [
+      select({ label: 'Blend Mode', inline: true, options: GL_LAYERS.BLEND_MODES, get: () => L.blend, set: v => L.blend = v, struct: false }),
+      slider({ label: 'Opacity', min: 0, max: 1, fmt: pct, get: () => L.opacity, set: v => L.opacity = v }),
+      select({ label: 'Alpha key', options: GL_LAYERS.KEYS, get: () => L.key, set: v => L.key = v }),
+      TIP('Blend Mode mixes this layer with everything below it, like in Photoshop. Alpha key uses the layer as a stencil instead of drawing it: “Show below inside” keeps the gradient only inside the letters (with a transparent backdrop that gives you an alpha-keyed title for NDI), and “Cut out” punches the letters out of it.')
+    ];
+    if (L.type === 'texture') {
+      const texSel = h('select', { class: 'sel-ctl', 'aria-label': 'Texture' },
+        h('optgroup', { label: 'Built in' }, GL_LAYERS.BUILTIN_TEX.map(([v, l]) => h('option', { value: v }, l))),
+        h('option', { value: '__import' }, 'Import an image…'));
+      texSel.value = L.src;
+      GL_LAYERS.textureAssets().then(list => {
+        if (!list.length) return;
+        texSel.insertBefore(h('optgroup', { label: 'Imported' }, list.map(a => h('option', { value: 'asset:' + a.id }, a.name))), texSel.lastChild);
+        texSel.value = L.src;
+      });
+      const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { const a = await GL_LAYERS.importTexture(f); L.src = 'asset:' + a.id; L.name = a.name; changed(true); commit(); toast(`Imported “${a.name}”. It tiles across the canvas; Scale sets its size.`); }
+        catch (err) { toast(err.message || 'Could not import that image.', 'warn'); }
+      } });
+      texSel.addEventListener('change', () => {
+        if (texSel.value === '__import') { texSel.value = L.src; pick.click(); return; }
+        L.src = texSel.value; const b = GL_LAYERS.BUILTIN_TEX.find(t => t[0] === L.src); L.name = b ? b[1] + ' texture' : texSel.selectedOptions[0].textContent;
+        changed(true); commit();
+      });
+      return [csec(h('span', { class: 'pt-head' }, h('span', { class: 'pt-sw ltex' }), layerTitle(L)), 'layer',
+        h('div', { class: 'field' }, h('label', {}, 'Texture'), texSel), pick,
+        slider({ label: 'Scale', min: .1, max: 8, step: .01, fmt: v => v.toFixed(2) + '×', get: () => L.scale, set: v => L.scale = v }),
+        rotSlider,
+        slider({ label: 'Contrast', min: 0, max: 3, step: .01, fmt: v => v.toFixed(2), get: () => L.contrast, set: v => L.contrast = v }),
+        toggle({ label: 'Invert', get: () => L.invert, set: v => L.invert = v }),
+        ...common,
+        TIP('Textures tile across the whole canvas. Soft light, Overlay and Multiply work well for paper and grain. Import a photo of paper, card or film to use your own.'))];
+    }
+    // text
+    const ta = h('textarea', { class: 'txt layer-text', rows: L.grid.on ? 3 : 2, spellcheck: 'false', 'aria-label': 'Text' });
+    ta.value = L.text;
+    ta.addEventListener('keydown', e => e.stopPropagation());
+    ta.addEventListener('input', () => { L.text = ta.value; changed(); drawOverlay(); });
+    ta.addEventListener('change', () => { commit(); renderLayers(); });
+    const F = GL_LAYERS.fontLists();
+    const fontSel = h('select', { class: 'sel-ctl', 'aria-label': 'Font' },
+      F.imported.length ? h('optgroup', { label: 'Imported' }, F.imported.map(f => h('option', { value: f }, f))) : null,
+      h('optgroup', { label: 'On this computer' }, F.system.map(f => h('option', { value: f }, f))),
+      h('optgroup', { label: 'Google Fonts (need internet)' }, F.google.map(f => h('option', { value: f }, f))),
+      h('option', { value: '__import' }, 'Import a font…'));
+    if (![...F.imported, ...F.system, ...F.google].includes(L.font)) fontSel.prepend(h('option', { value: L.font }, L.font + ' (missing)'));
+    fontSel.value = L.font;
+    const fontPick = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2,font/*', hidden: true, onchange: async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const name = await GL_LAYERS.importFont(f); L.font = name; changed(true); commit(); toast(`Imported “${name}”. It's in Settings › Fonts too.`); }
+      catch (err) { toast(err.message || 'Could not import that font.', 'warn'); }
+    } });
+    fontSel.addEventListener('change', () => { if (fontSel.value === '__import') { fontSel.value = L.font; fontPick.click(); return; } L.font = fontSel.value; changed(); commit(); });
+    const G = L.grid;
+    const gridBody = () => {
+      const out = [
+        toggle({ label: 'Fill the canvas', get: () => G.fill, set: v => G.fill = v }),
+        G.fill ? null : h('div', { class: 'mk-pair' },
+          slider({ label: 'Rows', min: 1, max: 30, step: 1, get: () => G.rows, set: v => G.rows = v }),
+          slider({ label: 'Columns', min: 1, max: 30, step: 1, get: () => G.cols, set: v => G.cols = v })),
+        slider({ label: 'Column gap', min: -.3, max: 2, step: .01, fmt: v => v.toFixed(2) + ' em', get: () => G.gapX, set: v => G.gapX = v }),
+        slider({ label: 'Row gap', min: -.4, max: 2, step: .01, fmt: v => v.toFixed(2) + ' em', get: () => G.gapY, set: v => G.gapY = v }),
+        slider({ label: 'Row offset', min: -1, max: 1, step: .01, fmt: v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%', get: () => G.offset, set: v => G.offset = v }),
+        slider({ label: 'Word shift per row', min: 0, max: 4, step: 1, get: () => G.wordStep, set: v => G.wordStep = v }),
+        select({ label: 'Alternate', options: [['none', 'Off'], ['check', 'Checkerboard'], ['rows', 'Every other row'], ['cols', 'Every other column']], get: () => G.pattern, set: v => G.pattern = v }),
+        G.pattern === 'none' ? null : select({ label: 'Alternate words are', options: [['outline', 'Outlined'], ['colour', 'Second colour'], ['faded', 'Faded'], ['hidden', 'Hidden']], get: () => G.style, set: v => G.style = v }),
+        G.pattern !== 'none' && G.style === 'colour' ? colorCtl({ label: 'Second colour', get: () => M.hexToLch(G.color2), set: c => G.color2 = M.lchToHex(c.L, c.C, c.H) }) : null,
+        slider({ label: 'Fade outer rows', min: 0, max: 1, fmt: v => v ? pct(v) : 'Off', get: () => G.fade, set: v => G.fade = v }),
+        select({ label: 'Scroll in Motion', options: [[0, 'Off'], [1, '1 loop per clip'], [2, '2 loops per clip'], [3, '3 loops per clip'], [4, '4 loops per clip'], [-1, '1 loop, reversed'], [-2, '2 loops, reversed']], get: () => G.scroll, set: v => G.scroll = +v, struct: false }),
+        toggle({ label: 'Rows scroll opposite ways', get: () => G.alt, set: v => G.alt = v }),
+        TIP('Each line in the text box is one word; the grid repeats them along every row. Row offset staggers the rows, Word shift per row changes which word starts each row, and Alternate outlines, recolours, fades or hides every other word. In Motion the rows slide a whole number of loops per clip, so the loop stays seamless.')
+      ];
+      return out.filter(Boolean);
+    };
+    return [csec(h('span', { class: 'pt-head' }, h('span', { class: 'pt-sw ltxt', style: `color:${L.color}` }, 'T'), layerTitle(L)), 'layer',
+      h('div', { class: 'field' }, h('label', {}, L.grid.on ? 'Words (one per line)' : 'Text'), ta),
+      h('div', { class: 'field' }, h('label', {}, 'Font'), fontSel), fontPick,
+      h('div', { class: 'mk-pair' },
+        select({ label: 'Weight', options: [[100, 'Thin'], [200, 'Extra light'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], get: () => L.weight, set: v => L.weight = +v, struct: false }),
+        L.grid.on ? null : seg({ label: 'Align', options: [['left', 'L'], ['center', 'C'], ['right', 'R']], get: () => L.align, set: v => L.align = v })),
+      h('div', { class: 'row' }, toggle({ label: 'Italic', get: () => L.italic, set: v => L.italic = v }), toggle({ label: 'All caps', get: () => L.caps, set: v => L.caps = v })),
+      slider({ label: 'Size', min: .01, max: 1, step: .002, fmt: pct, get: () => L.size, set: v => L.size = v }),
+      slider({ label: 'Tracking', min: -.15, max: .6, step: .005, fmt: v => v.toFixed(2) + ' em', get: () => L.track, set: v => L.track = v }),
+      slider({ label: 'Line height', min: .6, max: 2.5, step: .01, fmt: v => v.toFixed(2), get: () => L.lead, set: v => L.lead = v }),
+      colorCtl({ label: 'Colour', get: () => M.hexToLch(L.color), set: c => L.color = M.lchToHex(c.L, c.C, c.H) }),
+      slider({ label: 'Outline', min: 0, max: .12, step: .002, fmt: v => v ? v.toFixed(3) + ' em' : 'Off', get: () => L.outline, set: v => L.outline = v }),
+      L.outline > 0 || (L.grid.on && L.grid.pattern !== 'none' && L.grid.style === 'outline') ? colorCtl({ label: 'Outline colour', get: () => M.hexToLch(L.stroke), set: c => L.stroke = M.lchToHex(c.L, c.C, c.H) }) : null,
+      csec('Position', 'sub:lpos',
+        slider({ label: 'X', min: -.25, max: 1.25, step: .001, fmt: pct, get: () => L.x, set: v => L.x = v }),
+        slider({ label: 'Y', min: -.25, max: 1.25, step: .001, fmt: pct, get: () => L.y, set: v => L.y = v }),
+        rotSlider),
+      ...common),
+      fxSec('Word grid', G, gridBody)];
+  }
+
   /* ── Left panel: Arrange points + the selected point's settings ── */
   const posSig = () => doc.points.map(p => [p.x, p.y, p.sx, p.sy, p.rot].map(v => v.toFixed(4)).join(',')).join('|');
   function buildLeftPanel() {
@@ -1325,8 +1452,9 @@ const GLAPP = (() => {
     const sc = $('#left .scroll'), st = sc.scrollTop;
     box.innerHTML = '';
     // 1) the selected point (open by default), with Transform folded inside
-    const p = selPt();
-    if (!p) box.append(noPoint());
+    const p = selPt(), SL = selLayer();
+    if (SL) box.append(...layerPanel(SL));
+    else if (!p) box.append(noPoint());
     else {
       const i = doc.points.indexOf(p), extra = [];
       if (p.shape === 1) extra.push(slider({ label: 'Corner', min: 0, max: 1, get: () => p.round, set: v => p.round = v }));
@@ -2352,14 +2480,74 @@ const GLAPP = (() => {
         toggle({ label: 'Preview the SVG on the canvas', get: () => ui.vecPreview, set: v => { ui.vecPreview = v; savePrefs(); svgPreviewSoon(true); }, struct: false }),
         h('button', { class: 'btn primary', onclick: () => GL_EXPORT.open() }, 'Export SVG…')),
       csec('What carries over', 'vec:carry',
-        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, liquid, shimmer, bars, bands, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
+        TIP('Shapes, colours, two-colour fills, falloff, opacity and blend modes become editable SVG. Grain, glow, blur, warp, liquid, shimmer, bars, bands, text and texture layers, Magnet and global colour have no vector version: they are baked into the image layer in “Exact + editable”, and left out of the other styles.'),
         TIP('In Illustrator use File › Open on the .svg, then File › Save As to keep it as an .ai file.'))
     ];
   }
 
   /* ── Layers ── */
   let dragLayer = null;
+  /* ── Text and texture layers (above the gradient) ── */
+  const selLayer = () => (ui.lsel && doc.layers.find(L => L.id === ui.lsel)) || null;
+  const layerTitle = L => L.type === 'texture' ? L.name || 'Texture' : (String(L.text).split('\n').find(s => s.trim()) || 'Text').slice(0, 28);
+  const EYE_ON = '<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/></svg>';
+  function selectLayer(id) { ui.lsel = id; ui.gizmoOff = false; if (id) ui.open.layer = true; renderLayers(); buildInspector(); drawOverlay(); }
+  function addLayer(type, preset) {
+    if (doc.layers.length >= 12) { toast('12 layers is the limit.'); return; }
+    const L = GL_LAYERS.defaults(type, preset);
+    doc.layers.push(L); ui.lsel = L.id; ui.open.layer = true; if (preset === 'grid') ui.open['fx:word grid'] = true;
+    changed(true); commit(); drawOverlay();
+    toast(type === 'texture' ? 'Texture added. Pick one in the layer settings, or import your own.' : preset === 'grid' ? 'Word grid added. Type one word per line; the grid repeats them.' : 'Text added. Type in the layer settings and drag it on the canvas.');
+  }
+  function deleteLayer(L) {
+    doc.layers = doc.layers.filter(q => q !== L); if (ui.lsel === L.id) ui.lsel = null;
+    GL_LAYERS.forget(doc.layers.map(q => q.id)); changed(true); commit(); drawOverlay();
+  }
+  function openAddLayerMenu(anchor) {
+    const item = (label, sub, fn) => h('button', { class: 'menu-item', role: 'menuitem', onclick: () => { closePop(); fn(); } }, h('span', {}, label, h('small', { class: 'menu-sub' }, sub)));
+    openPop(anchor, [h('div', { class: 'menu', role: 'menu', 'aria-label': 'Add a layer' },
+      item('Text', 'A word or a few lines', () => addLayer('text')),
+      item('Word grid', 'Words repeated in offset rows', () => addLayer('text', 'grid')),
+      item('Texture', 'Paper, linen, concrete or your own image', () => addLayer('texture')))], 'pop-menu pop-addlayer');
+  }
+  $('#btnAddLayer').onclick = e => { if (pop && pop.classList.contains('pop-addlayer')) closePop(); else openAddLayerMenu(e.currentTarget); };
+  function openOverMenu(L) {
+    selectLayer(L.id);
+    const i = doc.layers.indexOf(L), n = doc.layers.length;
+    const anchor = $('#overList').children[n - 1 - i].querySelector('.lmore');
+    const item = (label, fn, opts = {}) => h('button', { class: 'menu-item' + (opts.danger ? ' danger' : ''), role: 'menuitem', disabled: opts.disabled ? true : null, onclick: () => { closePop(); fn(); } }, h('span', {}, label), opts.key ? h('kbd', {}, opts.key) : null);
+    const move = d => { const [m] = doc.layers.splice(i, 1); doc.layers.splice(i + d, 0, m); changed(true); commit(); };
+    openPop(anchor, [h('div', { class: 'menu', role: 'menu', 'aria-label': layerTitle(L) },
+      item('Duplicate', () => { const c = GL_LAYERS.normalize(Object.assign(JSON.parse(JSON.stringify(L)), { id: undefined })); c.id = 'L' + uid(); if (c.type === 'text') { c.x += .03; c.y += .03; } doc.layers.splice(i + 1, 0, c); ui.lsel = c.id; changed(true); commit(); drawOverlay(); }, { disabled: n >= 12 }),
+      item('Move up', () => move(1), { disabled: i === n - 1 }),
+      item('Move down', () => move(-1), { disabled: i === 0 }),
+      item(L.on ? 'Hide' : 'Show', () => { L.on = !L.on; changed(); commit(); }),
+      h('div', { class: 'menu-sep' }),
+      item('Delete', () => deleteLayer(L), { danger: true, key: '⌫' }))], 'pop-menu');
+  }
+  function renderOverList() {
+    const ol = $('#overList'); ol.innerHTML = '';
+    // top of the list is the top of the stack
+    doc.layers.slice().reverse().forEach(L => {
+      const eye = h('button', { class: 'leye', 'aria-label': L.on ? 'Hide layer' : 'Show layer', title: L.on ? 'Hide' : 'Show', html: L.on ? EYE_ON : EYE_OFF });
+      eye.addEventListener('click', e => { e.stopPropagation(); L.on = !L.on; changed(); commit(); });
+      const more = h('button', { class: 'leye lmore', 'aria-label': `More actions for ${layerTitle(L)}`, 'aria-haspopup': 'menu', title: 'More', html: '<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>' });
+      more.addEventListener('click', e => { e.stopPropagation(); openOverMenu(L); });
+      const icon = L.type === 'texture'
+        ? h('span', { class: 'lsw ltex', 'aria-hidden': 'true' })
+        : h('span', { class: 'lsw ltxt', style: `color:${L.color}`, 'aria-hidden': 'true' }, L.grid.on ? '▦' : 'T');
+      const tag = L.key !== 'none' ? (L.key === 'stencil' ? 'Stencil' : 'Knockout') : L.blend !== 'normal' ? (GL_LAYERS.BLEND_MODES.find(b => b[0] === L.blend) || [, ''])[1] : (L.type === 'text' && L.grid.on ? 'Word grid' : '');
+      const li = h('li', { class: 'layer over' + (L.id === ui.lsel ? ' sel' : '') + (L.on ? '' : ' off') },
+        h('span', { class: 'lnum mono' }, L.type === 'texture' ? 'TX' : 'T'), icon,
+        h('span', { class: 'lname' }, layerTitle(L), tag ? h('small', {}, tag) : null), eye, more);
+      li.addEventListener('click', () => selectLayer(L.id));
+      ol.append(li);
+    });
+    ol.hidden = !doc.layers.length;
+  }
   function renderLayers() {
+    renderOverList();
     const ol = $('#layerList'), keepTop = ol.scrollTop; ol.innerHTML = '';
     if (!doc.points.length) ol.append(h('li', { class: 'empty' }, 'No points yet. Double-click the canvas or press + to add one.'));
     doc.points.forEach((p, i) => {
@@ -2369,10 +2557,10 @@ const GLAPP = (() => {
       eye.addEventListener('click', e => { e.stopPropagation(); p.on = !p.on; changed(); commit(); });
       const more = h('button', { class: 'leye lmore', 'aria-label': `More actions for point ${i + 1}`, 'aria-haspopup': 'menu', title: 'More', html: '<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>' });
       more.addEventListener('click', e => { e.stopPropagation(); openLayerMenu(more, p); });
-      const li = h('li', { class: 'layer' + (p.id === ui.sel ? ' sel' : '') + (p.on ? '' : ' off'), draggable: 'true' },
+      const li = h('li', { class: 'layer' + (p.id === ui.sel && !ui.lsel ? ' sel' : '') + (p.on ? '' : ' off'), draggable: 'true' },
         h('span', { class: 'lnum mono' }, i + 1), h('span', { class: 'lsw', style: `background:${sw}` }),
         h('span', { class: 'lname' }, SHAPES[p.shape], p.blend ? h('small', {}, BLENDS[p.blend]) : null), eye, more);
-      li.addEventListener('click', () => { ui.sel = p.id; ui.gizmoOff = false; renderLayers(); buildInspector(); drawOverlay(); });
+      li.addEventListener('click', () => { ui.sel = p.id; ui.lsel = null; ui.gizmoOff = false; renderLayers(); buildInspector(); drawOverlay(); });
       li.addEventListener('dragstart', e => { dragLayer = i; e.dataTransfer.effectAllowed = 'move'; });
       li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('drop-before'); });
       li.addEventListener('dragleave', () => li.classList.remove('drop-before'));
@@ -3000,11 +3188,35 @@ const GLAPP = (() => {
       sec('Layers panel', sideSeg, TIP('Put the layers on the right and the settings on the left. Drag the inner edge of either panel to resize it, and drag the Point settings bar to show more layers. Double-click any of them to reset.'),
         h('button', { class: 'btn sm', onclick: () => { delete prefs.lw; delete prefs.rw; delete prefs.layerH; savePrefs(); applyLayout(); requestAnimationFrame(() => { layoutBoard(); placeThumb($('#tabs')); }); toast('Panel sizes reset.'); } }, 'Reset panel sizes')),
       sec('Canvas', fadeTg),
+      fontsSec(anchor),
       h('div', { class: 'psec about' },
         h('div', { class: 'about-row' }, h('b', {}, 'Gradient Lab'), h('span', { class: 'ver mono' }, 'v' + GL_VERSION)),
         h('div', { class: 'hint' }, `Built ${GL_BUILT}.`, ' ', h('a', { href: 'https://github.com/mbeckerone-create/gradientlab/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener' }, 'What’s new')))
     ]);
     requestAnimationFrame(() => { placeThumb(themeSeg); placeThumb(wsSeg); placeThumb(sideSeg); });
+  }
+  // Settings › Fonts: fonts you import here show up in every text layer's font menu
+  function fontsSec(anchor) {
+    const list = h('div', { class: 'font-list' });
+    const fill = () => {
+      list.innerHTML = '';
+      const names = GL_LAYERS.fontLists().imported;
+      if (!names.length) list.append(h('div', { class: 'hint' }, 'No imported fonts yet.'));
+      names.forEach(n => list.append(h('div', { class: 'font-row' },
+        h('span', { class: 'font-name', style: `font-family:"${n}"` }, n),
+        h('button', { class: 'btn ghost icon-btn sm', title: `Remove ${n}`, 'aria-label': `Remove ${n}`, onclick: async () => {
+          await GL_LAYERS.removeFont(n); fill(); requestRender(); toast(`Removed “${n}”. Layers using it fall back to Geist.`);
+        } }, '×'))));
+    };
+    fill();
+    const pick = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2,font/*', multiple: true, hidden: true, onchange: async e => {
+      let ok = 0;
+      for (const f of e.target.files) { try { await GL_LAYERS.importFont(f); ok++; } catch (err) { toast(`${f.name}: ${err.message || 'could not import it.'}`, 'warn'); } }
+      if (ok) { toast(ok === 1 ? 'Font imported.' : `${ok} fonts imported.`); fill(); requestRender(); if (selLayer()) buildInspector(); }
+      e.target.value = '';
+    } });
+    return sec('Fonts', list, pick, h('button', { class: 'btn sm', onclick: () => pick.click() }, 'Import fonts…'),
+      TIP('Import .ttf, .otf, .woff or .woff2 files to use them in text layers. They stay in this browser (or the desktop app) and work offline.'));
   }
   const modals = [];
   function openModal({ title, body, foot, narrow, onClose, tip }) {
@@ -3219,6 +3431,9 @@ const GLAPP = (() => {
     const exportFile = async rec => {
       const full = await fullRecord(rec); if (!full) { toast('That project could not be read.', 'warn'); return; }
       const file = { format: 'gradient-lab-project', version: 1, app: GL_VERSION, name: full.name || 'Untitled', type: full.type === 'palette' ? 'palette' : 'gradient', savedAt: new Date().toISOString(), state: full.state };
+      // imported fonts and textures the layers use travel inside the file
+      const packed = await GL_LAYERS.packAssets(full.state).catch(() => []);
+      if (packed.length) file.assets = packed;
       GL_EXPORT.download(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), `${slug(file.name)}.gradientlab.json`);
       toast(`Exported “${file.name}”.`);
     };
@@ -3300,6 +3515,7 @@ const GLAPP = (() => {
           const state = isWrapped ? j.state : (j && Array.isArray(j.points) ? j : null);
           if (!state) throw new Error('not a project');
           const name = String((isWrapped && j.name) || state.name || f.name.replace(/(\.gradientlab)?\.json$/i, '') || 'Imported').slice(0, 80);
+          if (isWrapped && j.assets) await GL_LAYERS.unpackAssets(j.assets);
           const clean = normalize(state); clean.name = name;
           const rec = { id: 'p' + Date.now().toString(36) + uid(), name, type: (isWrapped ? j.type : null) === 'palette' ? 'palette' : 'gradient', openedAt: Date.now() + added.length, state: JSON.parse(JSON.stringify(clean)) };
           await PROJ.put(rec); added.push(rec);
@@ -3569,7 +3785,7 @@ const GLAPP = (() => {
     else if (k === 'p' || k === 'P') openPalettes();
     else if (k === '1') setMode('still'); else if (k === '2') setMode('motion'); else if (k === '3') setMode('vector');
     else if (k === 'Tab') { e.preventDefault(); setFocus(!ui.focus); }
-    else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deletePoint(); }
+    else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); const SL = selLayer(); if (SL) deleteLayer(SL); else deletePoint(); }
     else if (k === 'v' || k === 'V') setTool('move');
     else if (k === 'h' || k === 'H') setTool('hand');
     else if (k === 'g' || k === 'G') setTool('shape');

@@ -55,6 +55,7 @@ bash build.sh
 | `src/render.js` | WebGL2 renderer: gradient, warp, blur, glow, composite, grain |
 | `src/app.js` | Document model, generator, harmony, canvas tools, inspector, library |
 | `src/export.js` | Image, video (WebCodecs + mp4-muxer/webm-muxer) and SVG export |
+| `src/layers.js` | Text, word grid and texture layers: drawing, fonts, the asset store (imported fonts and textures) |
 | `src/output.js` | The Output window (`index.html?output`) and the desktop app's NDI frame source |
 | `desktop/` | The Mac desktop app (Electron, native NDI) and its installer settings |
 

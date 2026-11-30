@@ -20,9 +20,12 @@ const GL_OUTPUT_PAGE = (() => {
   document.body.append(cv, msg, hud);
 
   const R = GL_RENDER.create(cv, { preserve: false });
+  // fonts and textures load in the background; draw again when they arrive
+  let need = true;
+  GL_LAYERS.onReady(() => { need = true; });
   if (!R) { msg.querySelector('b').textContent = 'This window needs WebGL2'; return null; }
 
-  let doc = null, need = true;
+  let doc = null;
   const st = { motion: false, playing: false, time: 0, at: 0 };
   const bus = new BroadcastChannel('gradientlab-output');
   bus.onmessage = e => {

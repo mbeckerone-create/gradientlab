@@ -888,3 +888,18 @@ html.output-mode #app, html.output-mode .welcome, html.output-mode .maker { disp
 .psec.key-sec .key-box { border-bottom: 0; padding-bottom: 0; }
 .key-row .icon-btn { flex: none; width: 28px; padding: 0; justify-content: center; font-size: 15px; }
 .key-row .key-add { min-width: 0; overflow: hidden; white-space: nowrap; }
+
+/* ── Text and texture layers ── */
+.over-list { margin-bottom: 4px; padding-bottom: 4px; border-bottom: var(--b) solid var(--line); }
+.over-list[hidden] { display: none; }
+.layer.over .lnum { font-size: 9.5px; letter-spacing: .02em; }
+.lsw.ltxt, .pt-sw.ltxt { display: grid; place-items: center; background: var(--s3, rgb(127 127 127 / .2)); font: 700 12px/1 var(--font); text-shadow: 0 0 1px rgb(0 0 0 / .6); }
+.lsw.ltex, .pt-sw.ltex { background: repeating-linear-gradient(45deg, rgb(200 190 170 / .9) 0 2px, rgb(160 150 130 / .9) 2px 4px); }
+.layer-text { width: 100%; min-height: 54px; resize: vertical; font: 13px/1.35 var(--font); padding: 6px 8px; }
+.menu-sub { display: block; font-size: 11px; color: var(--fg3, var(--muted)); margin-top: 1px; }
+.pop.pop-addlayer { width: 240px; }
+.ov-layer .ov-lbox { fill: rgb(255 255 255 / .03); stroke: #fff; stroke-width: 1; stroke-dasharray: 4 3; cursor: move; filter: drop-shadow(0 0 1px rgb(0 0 0 / .8)); }
+.ov-layer .ov-lmove { fill: var(--accent); stroke: #fff; stroke-width: 2; cursor: move; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+.font-list { display: flex; flex-direction: column; gap: 2px; max-height: 140px; overflow: auto; }
+.font-row { display: flex; align-items: center; gap: 6px; }
+.font-row .font-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }

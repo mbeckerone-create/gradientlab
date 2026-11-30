@@ -1,6 +1,7 @@
 /* ── Gradient Lab · WebGL2 renderer ───────────────────────────────────────
    gradient → (warp) → (liquid) → (blur) → (bars) → (shimmer) → (glow) → composite (colour, contrast, bands,
-   vignette, floor, grain, dither). Renders on demand; never loops by itself. */
+   vignette, floor, grain, dither) → text and texture layers (blend modes, alpha key).
+   Renders on demand; never loops by itself. */
 const GL_RENDER = (() => {
   const VS = `#version 300 es
   void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -306,6 +307,47 @@ const GL_RENDER = (() => {
     o = vec4(max(c.rgb, 0.0), c.a);
   }`;
 
+  // ── Layer: composites one text or texture layer over everything below it ──
+  // Blend modes work like Photoshop's, in display colour. The alpha key turns the layer into a stencil:
+  // "show below inside" keeps what's under it only where the layer is; "knockout" cuts the layer out.
+  const FS_LAYER = COMMON + `
+  uniform sampler2D uBase; uniform sampler2D uLayer; uniform vec2 uRes;
+  uniform int uMode; uniform int uKey; uniform float uOpacity; uniform vec3 uBg; uniform float uTransparent;
+  float soft(float b, float s){ return s < 0.5 ? b - (1.0 - 2.0*s)*b*(1.0 - b) : b + (2.0*s - 1.0)*((b < 0.25 ? ((16.0*b - 12.0)*b + 4.0)*b : sqrt(b)) - b); }
+  vec3 blendc(vec3 b, vec3 s, int m){
+    if (m == 1) return b*s;
+    if (m == 2) return b + s - b*s;
+    if (m == 3) return mix(2.0*b*s, 1.0 - 2.0*(1.0 - b)*(1.0 - s), step(0.5, b));
+    if (m == 4) return vec3(soft(b.r, s.r), soft(b.g, s.g), soft(b.b, s.b));
+    if (m == 5) return mix(2.0*b*s, 1.0 - 2.0*(1.0 - b)*(1.0 - s), step(0.5, s));
+    if (m == 6) return min(b, s);
+    if (m == 7) return max(b, s);
+    if (m == 8) return min(vec3(1.0), b/max(1.0 - s, 1e-4));
+    if (m == 9) return 1.0 - min(vec3(1.0), (1.0 - b)/max(s, 1e-4));
+    if (m == 10) return min(vec3(1.0), b + s);
+    if (m == 11) return abs(b - s);
+    if (m == 12) return b + s - 2.0*b*s;
+    return s;
+  }
+  void main(){
+    vec2 tc = gl_FragCoord.xy/uRes;
+    vec4 B = texture(uBase, tc), S = texture(uLayer, tc);
+    float a = S.a*uOpacity;
+    if (uKey != 0){
+      float k = uKey == 1 ? a : 1.0 - a;
+      o = uTransparent > 0.5 ? vec4(B.rgb, B.a*k) : vec4(mix(uBg, B.rgb, k*B.a), 1.0);
+      return;
+    }
+    vec3 bc = clamp(B.rgb, 0.0, 1.0);
+    vec3 c = mix(S.rgb, blendc(bc, S.rgb, uMode), B.a);    // blend only where there's something below
+    float oa = a + B.a*(1.0 - a);
+    o = vec4((c*a + B.rgb*B.a*(1.0 - a))/max(oa, 1e-5), oa);
+  }`;
+  // ── Present: copies the finished image to the screen (flipped for read-back when asked) ──
+  const FS_PRESENT = COMMON + `
+  uniform sampler2D uSrc; uniform vec2 uRes; uniform float uFlip;
+  void main(){ vec2 tc = gl_FragCoord.xy/uRes; if (uFlip > 0.5) tc.y = 1.0 - tc.y; o = texture(uSrc, tc); }`;
+
   // ── Warp ──
   const FS_WARP = COMMON + `
   uniform sampler2D uSrc; uniform sampler2D uGrid; uniform vec2 uRes; uniform float uAspect;
@@ -445,7 +487,7 @@ const GL_RENDER = (() => {
       for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); const nm = info.name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, info.name); }
       return { p, u };
     }
-    const P = { grad: program(FS_GRAD), warp: program(FS_WARP), liquid: program(FS_LIQUID), bars: program(FS_BARS), shimmer: program(FS_SHIMMER), blur: program(FS_BLUR), thresh: program(FS_THRESH), comp: program(FS_COMP) };
+    const P = { grad: program(FS_GRAD), warp: program(FS_WARP), liquid: program(FS_LIQUID), bars: program(FS_BARS), shimmer: program(FS_SHIMMER), layer: program(FS_LAYER), present: program(FS_PRESENT), blur: program(FS_BLUR), thresh: program(FS_THRESH), comp: program(FS_COMP) };
     const vao = gl.createVertexArray();
 
     function dataTex(w, h) {
@@ -457,6 +499,16 @@ const GL_RENDER = (() => {
     }
     const ptsTex = dataTex(8, 16), vertTex = dataTex(16, 16);
     const ptsData = new Float32Array(8 * 16 * 4), vertData = new Float32Array(16 * 16 * 4);
+    const layerTexs = [];
+    function layerTex(i) {
+      if (!layerTexs[i]) {
+        const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        layerTexs[i] = t;
+      }
+      return layerTexs[i];
+    }
     const gridTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, gridTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -612,6 +664,31 @@ const GL_RENDER = (() => {
         gl.uniform4f(u.uGrainB, gr.resp, gr.bite, (gr.seed + (f.grainSeed || 0) * 7.13) % 1000, o.refHeight || h);
       }
       gl.uniform1f(u.uDitherSeed, ((f.grainSeed || 0) * 3.1) % 100);
+      const layers = (f.layers || []).filter(L => L.on && (L.opacity > 0 || L.key !== 'none'));
+      if (!layers.length || typeof GL_LAYERS === 'undefined') {
+        if (o.toTarget) { const O = target('out8', w, h); draw(O.fb, w, h); return O; }
+        draw(null, w, h); return;
+      }
+      // with layers: composite (unflipped) into a buffer, lay each layer on top, then present
+      gl.uniform1f(u.uFlip, 0);
+      let cur = target('layA', w, h), nxt = target('layB', w, h);
+      draw(cur.fb, w, h);
+      const MODE = { normal: 0, multiply: 1, screen: 2, overlay: 3, soft: 4, hard: 5, darken: 6, lighten: 7, dodge: 8, burn: 9, add: 10, difference: 11, exclusion: 12 };
+      gl.useProgram(P.layer.p); u = P.layer.u;
+      gl.uniform1i(u.uBase, 0); gl.uniform1i(u.uLayer, 1); gl.uniform2f(u.uRes, w, h);
+      gl.uniform3fv(u.uBg, f.bgRgb || [0, 0, 0]); gl.uniform1f(u.uTransparent, f.transparent ? 1 : 0);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      layers.forEach((L, i) => {
+        const cv = GL_LAYERS.raster(L, w, h, f.t || 0, !!f.motion, f.loop || 1);
+        bindTex(1, layerTex(i)); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+        gl.uniform1i(u.uMode, MODE[L.blend] || 0); gl.uniform1i(u.uKey, L.key === 'stencil' ? 1 : L.key === 'knockout' ? 2 : 0); gl.uniform1f(u.uOpacity, L.opacity);
+        bindTex(0, cur.tex); draw(nxt.fb, w, h);
+        const tmp = cur; cur = nxt; nxt = tmp;
+      });
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.useProgram(P.present.p); u = P.present.u;
+      gl.uniform1i(u.uSrc, 0); gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uFlip, o.flip ? 1 : 0);
+      bindTex(0, cur.tex);
       if (o.toTarget) { const O = target('out8', w, h); draw(O.fb, w, h); return O; }
       draw(null, w, h);
     }

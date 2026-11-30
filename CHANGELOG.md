@@ -8,6 +8,28 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.16.0 · 2026-11-30
+
+- **Text and texture layers** above the gradient. The new **T+** button at the top of the Layers panel adds **Text**, a **Word grid** or a **Texture**. Layers list above the points, top of the list is the top of the stack, and each has an eye and a ⋯ menu (Duplicate, Move up and down, Hide, Delete).
+- **Text layers:**
+  - Type in the layer settings. Choose the font, weight, italic and all caps, then set size, tracking, line height, alignment, colour and an outline.
+  - Drag the text on the canvas to move it, and drag the round handle above it to rotate (Shift snaps). Position and rotation are also in the settings.
+  - Fonts: the ones on your Mac, Geist, 12 Google Fonts (Anton, Bebas Neue, Inter, Playfair Display and more; these need internet the first time), and fonts you import.
+- **Word grid:** words repeated in rows across the canvas, like kinetic type.
+  - Put one word per line; the grid repeats them along every row.
+  - **Fill the canvas**, or set a fixed number of rows and columns. Column and row gaps set the spacing.
+  - **Row offset** staggers the rows. **Word shift per row** changes which word starts each row.
+  - **Alternate** (checkerboard, every other row or column) makes every other word outlined, a second colour, faded or hidden.
+  - **Fade outer rows** fades towards the top and bottom.
+  - **Scroll in Motion** slides the rows a whole number of loops per clip (forwards or reversed), with rows going opposite ways if you like. The loop stays seamless.
+- **Blend modes and alpha key on every layer:**
+  - Normal, Multiply, Screen, Overlay, Soft light, Hard light, Darken, Lighten, Colour dodge, Colour burn, Add, Difference and Exclusion, plus Opacity.
+  - **Alpha key** turns a layer into a stencil. **Show below inside this layer** keeps the gradient (and the layers under it) only inside the letters. With a transparent backdrop that's an alpha-keyed title for NDI and ProPresenter. **Cut this layer out of below** punches the letters out instead.
+- **Texture layers:** built-in Paper, Linen, Concrete and Speckle, or **Import an image…** of your own. They tile across the canvas, with scale, rotation, contrast and invert. Soft light, Overlay and Multiply suit them best.
+- **Font importer** in Settings › Fonts (.ttf, .otf, .woff, .woff2), or from a text layer's font menu. Imported fonts and textures stay in this browser and work offline.
+- Exported project files now carry the imported fonts and textures their layers use, so a project opens the same on another computer.
+- Layers show in the Output window, NDI, stills and video. In SVG they're part of the baked image layer.
+
 ## 1.15.0 · 2026-11-30
 
 - **Palette from an image:** the Palette Maker has a new **Image** tab.
