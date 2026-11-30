@@ -8,6 +8,17 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.8.0 · 2026-11-29
+
+- **Main menu:**
+  - The title is centred, with a subtitle that changes each time it opens, cycling through 20 lines.
+  - The cards are now **Gradient Maker** and **Palette Maker**, with names only.
+  - Project settings has the **Seed** in its header, **Canvas size** as a collapsible section showing the current pick, and a **visual palette picker** (colour strips you click, by library, with search).
+- **Main menu buttons:** the gradient page's logo button and the Palette Maker's back button both return to the main menu.
+- **Palette Maker tabs:** under View and the colour bar count, choose **Graph** (the curves), **Wheel** (drag colours around an OKLCH wheel, with Adobe-style rules, spread and moods) or **Picker** (pick one colour and set it with a picker, hex code or sliders).
+- **Live editing:** the Palette Maker preview, bars and swatches update while you drag a curve or a wheel dot, not just when you let go.
+- **Rainbow order:** palette libraries are sorted by colour (red, orange, yellow, green, blue, purple, pink, then neutrals) in the Palettes browser, the Palette Maker sidebar and the main menu. Starred favourites stay on top.
+
 ## 1.7.0 · 2026-11-29
 
 - **Welcome screen on every launch** with two choices:

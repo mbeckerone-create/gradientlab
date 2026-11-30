@@ -594,13 +594,52 @@ body.maker-on .app { visibility: hidden; }
 }
 .wl-brand .grow { flex: 1; }
 .grow { flex: 1; }
+
+/* ── Main menu refresh (v1.8) ── */
+.wl-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.wl-hero h1 { margin: 22px 0 0; }
+.wl-hero .wl-lede { max-width: 46ch; text-wrap: balance; min-height: 1.5em; }
+.wl-txt { align-items: center; padding: 2px 6px 0; }
+.wl-txt b { font-size: 17px; }
+.wl-choice { padding-bottom: 12px; }
+.home-btn { gap: 8px; padding: 0 10px 0 6px; font-weight: 600; }
+.home-btn .logo { width: 20px; height: 20px; }
+.mk-back .logo { width: 18px; height: 18px; }
+.mk-back { gap: 8px; padding: 0 12px 0 8px; }
+/* settings header: title on the left, seed on the right */
+.wl-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wl-seedrow { display: flex; align-items: center; gap: 8px; }
+.wl-seed { width: 120px; }
+.wl-now { color: var(--fg2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* collapsible canvas size: r 12 / border 1 / pad 10 → over half, inner caps at 6 */
+.wl-fold { border: var(--b) solid var(--line); border-radius: 12px; background: var(--s2); }
+.wl-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 12px; user-select: none; }
+.wl-fold > summary::-webkit-details-marker { display: none; }
+.wl-fold > summary .chev { margin-left: auto; display: grid; place-items: center; color: var(--fg3); transition: transform var(--t) var(--ease); }
+.wl-fold[open] > summary .chev { transform: rotate(180deg); }
+.wl-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wl-fold-body { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+/* visual palette picker */
+.wl-palhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wl-palhead .sel-ctl { width: auto; min-width: 140px; }
+.wl-palhead .txt { width: 170px; }
+.wl-pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; padding: 2px; scrollbar-width: thin; }
+.wl-pal { display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 10px; border: var(--b) solid var(--line); background: var(--s2); text-align: left; min-width: 0; }
+.wl-pal:hover { border-color: var(--line2); }
+.wl-pal.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.wl-pal-strip { height: 38px; border-radius: 6px; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; display: grid; place-items: center; font-size: 11.5px; color: var(--fg3); }
+.wl-pal.none .wl-pal-strip { border: var(--b) dashed var(--line2); box-shadow: none; }
+.wl-pal-name { font-size: 11.5px; color: var(--fg2); padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .wl-palhead .txt, .wl-palhead .sel-ctl { flex: 1; width: auto; } .wl-seed { width: 96px; } }
+.mk-wheel { width: 280px; height: 280px; }
+.mk-tabs .seg { width: 100%; }
 </style>
 </head>
 <body>
 <div id="app" class="app" data-mode="still" data-ws="studio">
   <header class="topbar">
     <button id="btnSide" class="btn ghost icon-btn" title="Show or hide layers" aria-label="Show or hide layers"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-    <div class="brand" title="Gradient Lab v1.7.0"><span class="logo"></span><span class="txt-label">Gradient Lab</span></div>
+    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.8.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
     <input id="docName" class="doc-name" value="Untitled" aria-label="Document name" spellcheck="false">
     <button id="btnCanvas" class="chip-btn proj-btn" title="Canvas size, seed, shuffle and palette" aria-haspopup="dialog"><span>Project Settings</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="spacer"></div>
@@ -663,7 +702,7 @@ body.maker-on .app { visibility: hidden; }
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
-const GL_VERSION = '1.7.0', GL_BUILT = '2026-11-29';
+const GL_VERSION = '1.8.0', GL_BUILT = '2026-11-29';
 </script>
 <script>
 /* ── Gradient Lab · colour + math helpers ─────────────────────────────── */
@@ -1642,7 +1681,7 @@ const GLAPP = (() => {
   const prefs = Object.assign({ theme: null, accent: 0, accentHex: null, ws: 'studio', mode: 'still', tab: 'colour', launched: false, vecStyle: 'editable', vecPreview: false, open: {} }, store.get('gradientLab.ui.v2') || {});
   const ui = {
     mode: ['still', 'motion', 'vector'].includes(prefs.mode) ? prefs.mode : 'still', tab: prefs.tab, sel: null, zoom: 1, panX: 0, panY: 0,
-    open: Object.assign({ colsource: true, point: true }, prefs.open2 || {}), makerView: prefs.makerView === 'bars' ? 'bars' : 'gradient', bw: 1, bh: 1, fit: 1, time: 0, playing: false, drawing: null, focus: false, vecStyle: prefs.vecStyle, vecPreview: prefs.vecPreview
+    open: Object.assign({ colsource: true, point: true }, prefs.open2 || {}), makerView: prefs.makerView === 'bars' ? 'bars' : 'gradient', mkTab: prefs.mkTab || 'graph', mkRule: 'custom', mkSpread: .08, bw: 1, bh: 1, fit: 1, time: 0, playing: false, drawing: null, focus: false, vecStyle: prefs.vecStyle, vecPreview: prefs.vecPreview
   };
   let doc = normalize(store.get('gradientlab.session.v4') || roll(1024, null));
   if (!doc.points.length) doc = roll(1024, doc);
@@ -2527,6 +2566,89 @@ const GLAPP = (() => {
       c.toBlob(b => { if (b) { GL_EXPORT.download(b, `${file}-swatches.png`); toast('Saved swatches as PNG.'); } else toast('The browser could not make the PNG.', 'warn'); }, 'image/png');
     }
   }
+  /* ── Palette Maker · Wheel tab: the palette's colours as dots on an OKLCH wheel,
+     joined in order, with Adobe-style rules and moods applied to the keyframes ── */
+  function mkRuleApply(rule, base) {
+    const A = doc.palette.anchors, n = A.length, R = HARM[rule];
+    if (!R || !R.off) return;
+    const off = R.off(ui.mkSpread);
+    A.forEach((a, k) => {
+      const t = n > 1 ? k / (n - 1) : .5;
+      a.h = base + off[k % off.length] * 360;
+      if (rule === 'shades') a.l = .25 + .6 * t;
+      if (rule === 'mono') { a.l = .3 + .55 * t; a.c = clamp(.05 + .15 * ((k * 7) % 5) / 4, .03, .3); }
+    });
+    GL_PAL.unwrap(A);
+  }
+  function makerWheelCards() {
+    const P = doc.palette, S = 220, Cmax = .33;
+    if (!HARM[ui.mkRule]) ui.mkRule = 'custom';
+    if (ui.mkSpread == null) ui.mkSpread = .08;
+    const cv = h('canvas', { width: S, height: S }), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    if (!wheelImg) {
+      const x = cv.getContext('2d'), img = x.createImageData(S, S);
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const dx = i - S / 2 + .5, dy = S / 2 - j - .5, r = Math.hypot(dx, dy) / (S / 2), k = (j * S + i) * 4;
+        if (r > 1) { img.data[k + 3] = 0; continue; }
+        let Hd = Math.atan2(dy, dx) * 180 / Math.PI; if (Hd < 0) Hd += 360;
+        const c = M.lchToSrgb(.72, r * Cmax, Hd);
+        img.data[k] = c[0] * 255; img.data[k + 1] = c[1] * 255; img.data[k + 2] = c[2] * 255; img.data[k + 3] = 255;
+      }
+      wheelImg = img;
+    }
+    cv.getContext('2d').putImageData(wheelImg, 0, 0);
+    const pos = a => { const r = Math.min(1, a.c / Cmax) * (S / 2 - 2), ang = M.wrapHue(a.h) * Math.PI / 180; return [S / 2 + r * Math.cos(ang), S / 2 - r * Math.sin(ang)]; };
+    const draw = () => {
+      const pts = P.anchors.map(pos);
+      let s = `<polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      P.anchors.forEach((a, i) => {
+        const [x, y] = pts[i], sel = i === ui.kf;
+        s += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${sel ? 11 : 9}" fill="${M.lchToHex(a.l, a.c, M.wrapHue(a.h))}" stroke="${sel ? '#fff' : 'rgba(0,0,0,.45)'}" stroke-width="2.5" style="cursor:grab"/>`;
+        s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="700" fill="${a.l > .64 ? '#16161c' : '#fff'}" pointer-events="none">${i + 1}</text>`;
+      });
+      svg.innerHTML = s;
+    };
+    draw(); live.push(draw);
+    let dragI = -1;
+    svg.addEventListener('pointerdown', e => { const c = e.target.closest('circle[data-i]'); if (!c) return; dragI = +c.dataset.i; ui.kf = dragI; try { svg.setPointerCapture(e.pointerId); } catch { } draw(); });
+    svg.addEventListener('pointermove', e => {
+      if (dragI < 0) return;
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * S - S / 2, y = S / 2 - (e.clientY - r.top) / r.height * S;
+      let Hd = Math.atan2(y, x) * 180 / Math.PI; if (Hd < 0) Hd += 360;
+      const a = P.anchors[dragI];
+      a.h = Hd + 360 * Math.round((a.h - Hd) / 360); a.c = clamp(Math.hypot(x, y) / (S / 2) * Cmax, 0, Cmax);
+      if (ui.mkRule !== 'custom') { const off = HARM[ui.mkRule].off(ui.mkSpread); mkRuleApply(ui.mkRule, Hd - off[dragI % off.length] * 360); P.anchors[dragI].c = a.c; }
+      makerEdit(); changed();                       // live: preview, bars and curves follow the drag
+    });
+    const up = () => { if (dragI < 0) return; dragI = -1; GL_PAL.unwrap(P.anchors); commit(); changed(true); };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    // rules: previews built from the palette's first colour
+    const base = M.wrapHue(P.anchors[0].h);
+    const rules = h('div', { class: 'rules', role: 'group', 'aria-label': 'Colour rule' });
+    Object.entries(HARM).forEach(([k, v]) => {
+      const prev = Array.from({ length: 5 }, (_, s) => {
+        if (!v.off) { const a = P.anchors[s % P.anchors.length]; return M.lchToHex(a.l, a.c, M.wrapHue(a.h)); }
+        const off = v.off(ui.mkSpread), H = M.wrapHue(base + off[s % off.length] * 360);
+        return M.lchToHex(k === 'shades' ? .3 + .55 * s / 4 : k === 'mono' ? .38 + .45 * s / 4 : .72, k === 'mono' ? .05 + .15 * ((s * 7) % 5) / 4 : k === 'shades' ? .12 : .15, H);
+      });
+      rules.append(h('button', { class: 'rule-chip', 'aria-pressed': String(ui.mkRule === k), onclick: () => { ui.mkRule = k; if (k !== 'custom') mkRuleApply(k, base); makerEdit(); commit(); changed(true); } },
+        h('span', { class: 'mini' }, prev.map(c => h('i', { style: `background:${c}` }))), h('span', { class: 'rule-name' }, v.name)));
+    });
+    const moods = h('div', { class: 'moods', role: 'group', 'aria-label': 'Mood' });
+    Object.entries(MOODS).forEach(([k, v]) => moods.append(h('button', { class: 'mood-chip', onclick: () => { P.anchors.forEach((a, i) => { const [L, C] = v[1][i % v[1].length]; a.l = L; a.c = C; }); makerEdit(); commit(); changed(true); } },
+      h('i', { style: `background:linear-gradient(90deg, ${v[1].map(([L, C], i) => M.lchToHex(L, C, M.wrapHue(base + i * 25))).join(', ')})` }), v[0])));
+    const spread = ui.mkRule !== 'custom' && !['mono', 'shades'].includes(ui.mkRule)
+      ? slider({ label: 'Spread', min: 0, max: .5, step: .005, fmt: v => Math.round(v * 360) + '°', get: () => ui.mkSpread, set: v => { ui.mkSpread = v; mkRuleApply(ui.mkRule, M.wrapHue(P.anchors[0].h)); makerEdit(); } })
+      : null;
+    return [
+      h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Wheel'), h('span', { class: 'grow' }),
+        qtip(ui.mkRule === 'custom' ? 'Drag each colour around the wheel: the angle is the hue, the distance from the centre is how vivid it is. The dashed line follows the palette in order.' : 'Drag any colour and the others follow the rule. Distance from the centre sets how vivid it is.')),
+        h('div', { class: 'wheel-wrap' }, h('div', { class: 'wheel mk-wheel' }, cv, svg))),
+      h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Colour rule'), h('span', { class: 'grow' }), qtip('Rules set how the palette’s hues relate around the wheel, like Adobe Color. Custom leaves every colour free.')), rules, spread),
+      h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'Mood')), moods)];
+  }
+
   function renderMakerPage() {
     if (!makerOpen) return;
     const page = $('#makerPage'), P = doc.palette;
@@ -2543,7 +2665,7 @@ const GLAPP = (() => {
       toast(`Saved “${nm}” to My palettes.`); renderMakerPage();
     };
     const top = h('header', { class: 'mk-top' },
-      h('button', { class: 'btn mk-back', onclick: closeMaker, html: '<svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg><span>Gradient Lab</span>' }),
+      h('button', { class: 'btn mk-back', title: 'Back to the main menu', onclick: () => openWelcome(), html: '<span class="logo"></span><span>Main menu</span>' }),
       h('div', { class: 'mk-title' }, h('span', { class: 'logo' }), h('b', {}, 'Palette Maker')),
       name, h('span', { class: 'spacer' }),
       h('button', { class: 'btn ghost', disabled: !undoStack.length ? true : null, onclick: undo, 'aria-label': 'Undo', title: 'Undo (⌘Z)', html: '<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>' }),
@@ -2602,31 +2724,63 @@ const GLAPP = (() => {
       ui.makerView = v; prefs.makerView = v; savePrefs();
       main.classList.toggle('bars', v === 'bars');   // class change only, so the swap animates
     });
+    // live preview: big gradient, bars, swatches and meta follow every drag, not just the release
+    const big = main.querySelector('.mk-big'), cells = [...main.querySelectorAll('.mk-stepcell')], swBtns = [...sw.querySelectorAll('.mk-sw')];
+    live.push(() => {
+      const L2 = isLin();
+      big.style.background = GL_PAL.css(P.anchors, 90, 32, L2);
+      P.anchors.forEach((a, i) => {
+        const hx = M.lchToHex(a.l, a.c, M.wrapHue(a.h));
+        if (cells[i]) { cells[i].style.background = hx; cells[i].style.color = M.hexToLch(hx).L > .64 ? '#16161c' : '#ffffff'; const t = cells[i].querySelector('.mk-cellhex'); if (t) t.textContent = hx; cells[i].title = `Keyframe ${i + 1}: copy ${hx}`; }
+        if (swBtns[i]) swBtns[i].style.background = hx;
+      });
+    });
+    const tab = ['graph', 'wheel', 'picker'].includes(ui.mkTab) ? ui.mkTab : 'graph';
+    const tabSeg = pickSeg([['graph', 'Graph'], ['wheel', 'Wheel'], ['picker', 'Picker']], tab, v => { ui.mkTab = v; prefs.mkTab = v; savePrefs(); renderMakerPage(); });
+    let tabCards;
+    if (tab === 'graph') {
+      tabCards = [
+        h('div', { class: 'mk-card' },
+          h('div', { class: 'mk-pair' },
+            slider({ label: 'Lightness start', min: 0, max: 1, step: .001, fmt: v => v.toFixed(3), get: () => A()[0].l, set: v => { reline('l', v, last().l, 0, 1); makerEdit(); } }),
+            slider({ label: 'End', min: 0, max: 1, step: .001, fmt: v => v.toFixed(3), get: () => last().l, set: v => { reline('l', A()[0].l, v, 0, 1); makerEdit(); } }),
+            lockBtn('l', 'lightness')),
+          curve('l', 0, 1, v => v.toFixed(0), CW, CH)),
+        h('div', { class: 'mk-card' },
+          h('div', { class: 'mk-pair' },
+            slider({ label: 'Chroma', min: 0, max: .33, step: .001, fmt: v => v.toFixed(3), get: avgC, set: v => { const k = avgC(); A().forEach(a => { a.c = clamp(k > .002 ? a.c * v / k : v, 0, .37); }); makerEdit(); } }),
+            lockBtn('c', 'chroma')),
+          curve('c', 0, .33, v => v.toFixed(2), CW, CH)),
+        h('div', { class: 'mk-card' },
+          h('div', { class: 'mk-pair' },
+            slider({ label: 'Hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => M.wrapHue(A()[0].h), set: v => { const d = v - M.wrapHue(A()[0].h); A().forEach(a => { a.h += d; }); makerEdit(); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }),
+            lockBtn('h', 'hue'),
+            slider({ label: 'Travel', min: -360, max: 360, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) + '°', get: () => last().h - A()[0].h, set: v => { const h0 = A()[0].h; reline('h', h0, h0 + v, -1e4, 1e4); makerEdit(); } })),
+          curve('h', 0, 360, v => Math.round(M.wrapHue(v)) + '°', CW, CH))];
+    } else if (tab === 'wheel') {
+      tabCards = makerWheelCards();
+    } else {
+      const k = ui.kf;
+      tabCards = [h('div', { class: 'mk-card' },
+        h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, `Colour ${k + 1} of ${n}`), h('span', { class: 'grow' }), qtip('Pick a colour bar above (or in the preview), then set it here with the picker, a hex code or the sliders.')),
+        colorCtl({
+          label: 'Colour',
+          get: () => { const a = P.anchors[ui.kf]; return { L: a.l, C: a.c, H: M.wrapHue(a.h) }; },
+          set: c => { const a = P.anchors[ui.kf]; a.l = c.L; a.c = c.C; a.h = c.H + 360 * Math.round((a.h - c.H) / 360); makerEdit(); }
+        }))];
+      // in Picker, clicking a preview bar selects it
+      cells.forEach((c, i) => c.addEventListener('click', () => { ui.kf = i; renderMakerPage(); }));
+    }
     const ctrl = h('aside', { class: 'mk-ctrl' },
       h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, h('span', { class: 'glabel' }, 'View'), viewSeg)),
       h('div', { class: 'mk-card' }, h('div', { class: 'mk-row' }, sw, count)),
-      h('div', { class: 'mk-card' },
-        h('div', { class: 'mk-pair' },
-          slider({ label: 'Lightness start', min: 0, max: 1, step: .001, fmt: v => v.toFixed(3), get: () => A()[0].l, set: v => { reline('l', v, last().l, 0, 1); makerEdit(); } }),
-          slider({ label: 'End', min: 0, max: 1, step: .001, fmt: v => v.toFixed(3), get: () => last().l, set: v => { reline('l', A()[0].l, v, 0, 1); makerEdit(); } }),
-          lockBtn('l', 'lightness')),
-        curve('l', 0, 1, v => v.toFixed(0), CW, CH)),
-      h('div', { class: 'mk-card' },
-        h('div', { class: 'mk-pair' },
-          slider({ label: 'Chroma', min: 0, max: .33, step: .001, fmt: v => v.toFixed(3), get: avgC, set: v => { const k = avgC(); A().forEach(a => { a.c = clamp(k > .002 ? a.c * v / k : v, 0, .37); }); makerEdit(); } }),
-          lockBtn('c', 'chroma')),
-        curve('c', 0, .33, v => v.toFixed(2), CW, CH)),
-      h('div', { class: 'mk-card' },
-        h('div', { class: 'mk-pair' },
-          slider({ label: 'Hue', min: 0, max: 360, step: 1, fmt: v => Math.round(v) + '°', get: () => M.wrapHue(A()[0].h), set: v => { const d = v - M.wrapHue(A()[0].h); A().forEach(a => { a.h += d; }); makerEdit(); }, track: () => `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `oklch(.72 .14 ${i * 30})`).join(',')})` }),
-          lockBtn('h', 'hue'),
-          slider({ label: 'Travel', min: -360, max: 360, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) + '°', get: () => last().h - A()[0].h, set: v => { const h0 = A()[0].h; reline('h', h0, h0 + v, -1e4, 1e4); makerEdit(); } })),
-        curve('h', 0, 360, v => Math.round(M.wrapHue(v)) + '°', CW, CH)),
+      h('div', { class: 'mk-card mk-tabs' }, tabSeg),
+      ...tabCards,
       h('div', { class: 'mk-card mk-actions' },
         h('button', { class: 'btn', onclick: () => { randomPalette(); makerEdit(); commit(); changed(true); }, html: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Random</span>' }),
         pickSeg([['smooth', 'Smooth'], ['linear', 'Linear']], P.interp, v => { P.interp = v; makerEdit(); commit(); changed(true); }),
         h('button', { class: 'btn', title: 'Flip the palette end to end', onclick: () => { P.anchors.reverse(); makerEdit(); commit(); changed(true); } }, 'Reverse'),
-        qtip('Drag the dots on the curves. Locks keep a channel as it is when you press Random. Travel is how far the hue moves from the first keyframe to the last.')));
+        qtip('Graph: drag the dots on the curves. Wheel: drag the colours around the wheel, or pick a rule. Picker: choose one colour and set it exactly. Locks keep a channel as it is when you press Random.')));
     page.innerHTML = '';
     page.append(top, h('div', { class: 'mk-body' }, side, main, ctrl));
     makerLive = live; live = saved;
@@ -2800,6 +2954,7 @@ const GLAPP = (() => {
   $('#btnPalettes').onclick = () => openPalettes();
   $('#btnSettings').onclick = e => openSettings(e.currentTarget);
   $('#btnTheme').onclick = toggleTheme;
+  $('#btnHome').onclick = () => openWelcome();
   $('#btnExport').onclick = () => GL_EXPORT.open();
   $('#btnSide').onclick = () => {
     if (matchMedia('(max-width: 860px)').matches) { $('#app').classList.toggle('left-open'); return; }
@@ -2983,9 +3138,31 @@ const GLAPP = (() => {
     return api;
   }
 
-  /* ── Welcome screen (every launch): start a gradient or a palette ──
-     Start a gradient pushes down a Project settings panel: canvas size, an optional seed,
-     and an optional palette. No palette and no seed = a blank canvas. */
+  /* ── Main menu (opens on every launch): Gradient Maker or Palette Maker ──
+     Gradient Maker pushes down a Project settings panel: seed (in the header), canvas size
+     (collapsible) and a visual palette picker. No palette and no seed = a blank canvas. */
+  const SUBTITLES = [
+    'What would you like to make?',
+    'Pick a canvas. Bring the colour.',
+    'Smooth gradients. Zero banding. Mostly.',
+    'Today feels like a teal-to-magenta kind of day.',
+    'Your LED wall called. It wants something new.',
+    'Fewer sliders than a mixing desk. Almost.',
+    'Every colour is just a point waiting to blend.',
+    'OKLCH under the hood, good vibes on top.',
+    'Make it glow. Then make it loop.',
+    'Mesh first, decide later.',
+    'No two seeds alike, unless you reuse one.',
+    'Grain: the secret ingredient.',
+    'Ready when your coffee is.',
+    'Dusk, ember or nebula? Your call.',
+    'Somewhere between sunset and screensaver.',
+    'Backgrounds for walls, slides and everything between.',
+    'Shuffle until it feels right.',
+    'Good palettes make easy decisions.',
+    'Colour theory, minus the homework.',
+    'Let’s make something the projector will love.'
+  ];
   let welcomeOpen = false;
   function openWelcome() {
     closePop(); modals.slice().forEach(m => m.close());
@@ -2993,73 +3170,93 @@ const GLAPP = (() => {
     const el = $('#welcome'); el.innerHTML = ''; el.hidden = false; welcomeOpen = true;
     requestAnimationFrame(() => el.classList.add('in'));
     setTimeout(applyTheme, 0);
-    let pick = SIZES.some(z => z[1] === doc.w && z[2] === doc.h) || LED_SIZES.some(z => z[1] === doc.w && z[2] === doc.h) ? [doc.w, doc.h] : [1920, 1080];
-    // canvas size
+    // a different subtitle each time the menu opens, cycling through all 20
+    const subIdx = Number.isInteger(prefs.subIdx) ? (prefs.subIdx + 1) % SUBTITLES.length : 0;
+    prefs.subIdx = subIdx; savePrefs();
+    // canvas size (collapsible; the summary shows the current pick)
+    const allSizes = [...SIZES, ...LED_SIZES.filter(l => !SIZES.some(s => s[1] === l[1] && s[2] === l[2]))];
+    let pick = allSizes.some(z => z[1] === doc.w && z[2] === doc.h) ? [doc.w, doc.h] : [1920, 1080];
+    const sizeName = () => { const z = allSizes.find(s => s[1] === pick[0] && s[2] === pick[1]); return z ? `${z[0]} · ${pick[0]}×${pick[1]}` : `Custom · ${pick[0]}×${pick[1]}`; };
+    const sizeNow = h('span', { class: 'wl-now mono' }, sizeName());
     const W = h('input', { class: 'txt mono', type: 'number', min: 64, max: 12000, value: pick[0], 'aria-label': 'Custom width' });
     const H = h('input', { class: 'txt mono', type: 'number', min: 64, max: 12000, value: pick[1], 'aria-label': 'Custom height' });
     const cards = [];
     const card = ([n, w, hh]) => {
-      const s = 34 / Math.max(w, hh);
-      const b = h('button', { class: 'size-card', 'aria-pressed': String(pick[0] === w && pick[1] === hh), onclick: () => { pick = [w, hh]; W.value = w; H.value = hh; cards.forEach(c => c.setAttribute('aria-pressed', String(c === b))); } },
+      const s = 30 / Math.max(w, hh);
+      const b = h('button', { class: 'size-card', 'aria-pressed': String(pick[0] === w && pick[1] === hh), onclick: () => { pick = [w, hh]; W.value = w; H.value = hh; cards.forEach(c => c.setAttribute('aria-pressed', String(c === b))); sizeNow.textContent = sizeName(); } },
         h('div', { class: 'shape' }, h('i', { style: `width:${w * s}px;height:${hh * s}px` })), h('b', {}, n), h('span', {}, `${w}×${hh}`));
       cards.push(b); return b;
     };
-    const onCustom = () => { pick = [+W.value, +H.value]; cards.forEach(c => c.setAttribute('aria-pressed', 'false')); };
+    const onCustom = () => { pick = [+W.value, +H.value]; cards.forEach(c => c.setAttribute('aria-pressed', 'false')); sizeNow.textContent = sizeName(); };
     W.oninput = onCustom; H.oninput = onCustom;
-    const allSizes = [...SIZES, ...LED_SIZES.filter(l => !SIZES.some(s => s[1] === l[1] && s[2] === l[2]))];
-    // seed: just a number, no Apply
-    const seedIn = h('input', { class: 'txt mono', inputmode: 'numeric', placeholder: 'Random', 'aria-label': 'Seed' });
-    // palette picker
-    const groups = [['favs', 'Favourites'], ['mine', 'My palettes'], ['webgradients', 'WebGradients'], ['uigradients', 'uiGradients'], ['grabient', 'Grabient']];
-    const choices = [];
-    const palSel = h('select', { class: 'sel-ctl', 'aria-label': 'Palette' }, h('option', { value: '' }, 'No palette (blank canvas)'),
-      ...groups.map(([k, label]) => { const items = paletteList(k); if (!items.length) return null; return h('optgroup', { label }, ...items.map(it => { choices.push(it); return h('option', { value: String(choices.length - 1) }, it.name); })); }));
-    const palStrip = h('div', { class: 'wl-strip empty' }, 'Blank canvas: you add the points');
-    palSel.onchange = () => {
-      const it = choices[+palSel.value];
-      if (palSel.value === '' || !it) { palStrip.className = 'wl-strip empty'; palStrip.style.background = ''; palStrip.textContent = seedIn.value.trim() ? 'Free colours from the seed' : 'Blank canvas: you add the points'; return; }
-      palStrip.className = 'wl-strip'; palStrip.textContent = '';
-      palStrip.style.background = it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90, 14, it.interp === 'linear');
+    const sizeSec = h('details', { class: 'wl-fold' },
+      h('summary', {}, h('span', { class: 'glabel' }, 'Canvas size'), sizeNow, h('span', { class: 'chev', html: CHEV })),
+      h('div', { class: 'wl-fold-body' }, h('div', { class: 'sizes wl-sizes' }, allSizes.map(card)), h('div', { class: 'wh' }, W, h('span', { class: 'hint' }, '×'), H, h('span', { class: 'hint' }, 'px'))));
+    // seed lives in the header: just a number, no Apply
+    const seedIn = h('input', { class: 'txt mono wl-seed', inputmode: 'numeric', placeholder: 'Random', 'aria-label': 'Seed' });
+    // visual palette picker: strips you can see, by library, with search
+    let chosen = null, src = getFavs().length ? 'favs' : 'webgradients', q = '';
+    const palNow = h('span', { class: 'wl-now' }, 'Blank canvas');
+    const grid = h('div', { class: 'wl-pals' });
+    const srcSel = h('select', { class: 'sel-ctl', 'aria-label': 'Palette library' }, ...Object.entries(SRC_LABEL).map(([k, l]) => h('option', { value: k }, l)));
+    srcSel.value = src;
+    const search = h('input', { class: 'txt', type: 'search', placeholder: 'Search palettes', 'aria-label': 'Search palettes' });
+    const fill = () => {
+      grid.innerHTML = '';
+      const none = h('button', { class: 'wl-pal none' + (chosen ? '' : ' sel'), 'aria-pressed': String(!chosen), onclick: () => { chosen = null; fill(); } },
+        h('span', { class: 'wl-pal-strip' }, seedIn.value.trim() ? 'Seed colours' : 'Blank'), h('span', { class: 'wl-pal-name' }, 'No palette'));
+      grid.append(none);
+      const items = paletteList(src).filter(it => !q || it.name.toLowerCase().includes(q));
+      items.slice(0, 300).forEach(it => {
+        const on = chosen && chosen.name === it.name && chosen.source === it.source;
+        grid.append(h('button', { class: 'wl-pal' + (on ? ' sel' : ''), 'aria-pressed': String(!!on), title: `${it.name} · ${it.source}`, onclick: () => { chosen = it; fill(); } },
+          h('span', { class: 'wl-pal-strip', style: `background:${it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90, 12, it.interp === 'linear')}` }),
+          h('span', { class: 'wl-pal-name' }, it.name)));
+      });
+      if (!items.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, src === 'favs' ? 'No favourites yet. Star palettes in the Palettes browser to see them here.' : src === 'mine' ? 'No saved palettes yet. Make one in the Palette Maker.' : 'No palettes match.'));
+      palNow.textContent = chosen ? chosen.name : (seedIn.value.trim() ? 'Seed colours' : 'Blank canvas');
     };
-    seedIn.oninput = () => { if (palSel.value === '') palSel.onchange(); };
+    srcSel.onchange = () => { src = srcSel.value; fill(); grid.scrollTop = 0; };
+    search.oninput = () => { q = search.value.trim().toLowerCase(); fill(); };
+    seedIn.oninput = () => { if (!chosen) fill(); };
+    fill();
     const create = () => {
       const [w, hh] = pick;
-      if (!(w >= 64 && w <= 12000 && hh >= 64 && hh <= 12000)) { toast('Width and height must be between 64 and 12000 px.'); return; }
+      if (!(w >= 64 && w <= 12000 && hh >= 64 && hh <= 12000)) { toast('Width and height must be between 64 and 12000 px.'); sizeSec.open = true; return; }
       const sv = seedIn.value.trim();
       if (sv && !/^\d+$/.test(sv)) { toast('A seed is a whole number, like 1024. Leave it empty for a random one.'); seedIn.focus(); return; }
       const seed = sv ? +sv : 1 + Math.floor(Math.random() * 99998);
-      const it = palSel.value === '' ? null : choices[+palSel.value];
       const base = Object.assign(defaultDoc(), { w, h: hh, name: 'Untitled' });
       let d, blank = false;
-      if (it) {
+      if (chosen) {
         base.colorMode = 'palette'; base.harmony.on = false;
-        Object.assign(base.palette, { name: it.name, source: it.source, angle: it.angle, anchors: itemAnchors(it), dark: true, interp: it.interp === 'linear' ? 'linear' : 'smooth' });
+        Object.assign(base.palette, { name: chosen.name, source: chosen.source, angle: chosen.angle, anchors: itemAnchors(chosen), dark: true, interp: chosen.interp === 'linear' ? 'linear' : 'smooth' });
         d = roll(seed, base);
       } else if (sv) d = roll(seed, base);
       else { d = base; d.seed = seed; d.points = []; blank = true; }
+      const it = chosen;
       closeWelcome(); loadDoc(d); fitView();
       toast(blank ? 'Blank canvas. Double-click it, or press + in Layers, to add points.' : it ? `New gradient in “${it.name}”. Shuffle keeps this palette.` : `New gradient from seed ${seed}.`);
     };
     seedIn.addEventListener('keydown', e => { if (e.key === 'Enter') create(); });
     const settings = h('div', { class: 'wl-settings', 'aria-hidden': 'true' }, h('div', { class: 'wl-settings-inner' },
-      h('div', { class: 'wl-sec' }, h('div', { class: 'wl-sec-title' }, 'Project settings')),
-      h('div', { class: 'wl-sec' }, h('div', { class: 'glabel' }, 'Canvas size'), h('div', { class: 'sizes wl-sizes' }, allSizes.map(card)),
-        h('div', { class: 'wh' }, W, h('span', { class: 'hint' }, '×'), H, h('span', { class: 'hint' }, 'px'))),
-      h('div', { class: 'wl-two' },
-        h('div', { class: 'wl-sec' }, h('div', { class: 'glabel' }, 'Seed', qtip('Have a seed number from before? Type it to get the same gradient again. Leave it empty for a random one.')), seedIn),
-        h('div', { class: 'wl-sec' }, h('div', { class: 'glabel' }, 'Palette', qtip('Pick a palette to colour the points. With no palette (and no seed) you start on a blank canvas.')), palSel, palStrip)),
-      h('div', { class: 'wl-foot' }, h('button', { class: 'btn ghost', onclick: () => choose(null) }, 'Back'), h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: create }, 'Create gradient'))));
-    // choice cards with live previews
+      h('div', { class: 'wl-head' }, h('div', { class: 'wl-sec-title' }, 'Project settings'), h('span', { class: 'grow' }),
+        h('label', { class: 'wl-seedrow' }, h('span', { class: 'glabel' }, 'Seed'), seedIn, qtip('Have a seed number from before? Type it to get the same gradient again. Leave it empty for a random one.'))),
+      sizeSec,
+      h('div', { class: 'wl-sec' },
+        h('div', { class: 'wl-palhead' }, h('span', { class: 'glabel' }, 'Palette'), palNow, h('span', { class: 'grow' }), srcSel, search),
+        grid),
+      h('div', { class: 'wl-foot' }, h('button', { class: 'btn ghost', onclick: () => choose(false) }, 'Back'), h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: create }, 'Create gradient'))));
+    // choice cards with live previews, names only
     let thumb = null; try { thumb = GL_EXPORT.thumb(builtinDoc(BUILTINS[0])); } catch { }
-    const gradCard = h('button', { class: 'wl-choice', 'aria-expanded': 'false', onclick: () => choose(gradCard.classList.contains('on') ? null : 'gradient') },
+    const gradCard = h('button', { class: 'wl-choice', 'aria-expanded': 'false', onclick: () => choose(!gradCard.classList.contains('on')) },
       h('span', { class: 'wl-prev', style: thumb ? `background-image:url(${thumb})` : `background:${GL_PAL.css(doc.palette.anchors, 135, 12)}` }),
-      h('span', { class: 'wl-txt' }, h('b', {}, 'Start a gradient'), h('small', {}, 'Mesh gradients, LED video loops and vectors for Illustrator')));
+      h('span', { class: 'wl-txt' }, h('b', {}, 'Gradient Maker')));
     const barHex = GL_PAL.steps(doc.palette.anchors, 6, doc.palette.interp === 'linear');
     const palCard = h('button', { class: 'wl-choice', onclick: () => { closeWelcome(); openMaker(); } },
       h('span', { class: 'wl-prev wl-bars' }, ...barHex.map(hx => h('i', { style: `background:${hx}` }))),
-      h('span', { class: 'wl-txt' }, h('b', {}, 'Start a palette'), h('small', {}, 'Build a colour palette and export the swatches')));
-    function choose(k) {
-      const on = k === 'gradient';
+      h('span', { class: 'wl-txt' }, h('b', {}, 'Palette Maker')));
+    function choose(on) {
       gradCard.classList.toggle('on', on); gradCard.setAttribute('aria-expanded', String(on));
       el.querySelector('.wl').classList.toggle('picked', on);
       settings.classList.toggle('open', on); settings.setAttribute('aria-hidden', String(!on));
@@ -3068,8 +3265,7 @@ const GLAPP = (() => {
     const hasWork = doc.points.length > 0;
     el.append(h('div', { class: 'wl' },
       h('div', { class: 'wl-brand' }, h('span', { class: 'logo' }), h('b', {}, 'Gradient Lab'), h('span', { class: 'ver mono' }, 'v' + GL_VERSION), h('span', { class: 'grow' }), h('button', { class: 'btn ghost sm wl-theme', onclick: toggleTheme })),
-      h('h1', {}, 'Welcome'),
-      h('p', { class: 'wl-lede' }, 'What would you like to make?'),
+      h('div', { class: 'wl-hero' }, h('h1', {}, 'Welcome'), h('p', { class: 'wl-lede' }, SUBTITLES[subIdx])),
       h('div', { class: 'wl-choices' }, gradCard, palCard),
       settings,
       h('div', { class: 'wl-links' },
@@ -3107,9 +3303,24 @@ const GLAPP = (() => {
       const all = [...paletteSource('mine'), ...paletteSource('webgradients'), ...paletteSource('uigradients'), ...paletteSource('grabient')], seen = new Set();
       return all.filter(it => { const k = favKey(it); if (!rank.has(k) || seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => rank.get(favKey(a)) - rank.get(favKey(b)));
     }
-    // starred palettes move to the top of their own list, in the order you starred them
-    const list = paletteSource(src);
+    // starred palettes move to the top, in the order you starred them; the rest go in rainbow order
+    const list = paletteSource(src).sort((a, b) => colourKey(a) - colourKey(b));
     return [...list.filter(it => rank.has(favKey(it))).sort((a, b) => rank.get(favKey(a)) - rank.get(favKey(b))), ...list.filter(it => !rank.has(favKey(it)))];
+  }
+  // Rainbow sort key: chroma-weighted average hue (red first, round to pink); near-greys after, dark to light
+  const colourKeys = new Map();
+  function colourKey(it) {
+    const id = it.source + '|' + it.name;
+    if (colourKeys.has(id)) return colourKeys.get(id);
+    const cols = it.anchors ? it.anchors.map(a => ({ L: a.l, C: a.c, H: a.h })) : it.hexes.map(hx => M.hexToLch(hx));
+    let x = 0, y = 0, c = 0, l = 0;
+    cols.forEach(o => { x += o.C * Math.cos(o.H * Math.PI / 180); y += o.C * Math.sin(o.H * Math.PI / 180); c += o.C; l += o.L; });
+    c /= cols.length; l /= cols.length;
+    let key;
+    if (c < .045) key = 1000 + l;                                 // greys and near-neutrals at the end
+    else { const hue = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360; key = ((hue - 15 + 360) % 360) + l * .01; }
+    colourKeys.set(id, key);
+    return key;
   }
   const itemAnchors = it => (it.anchors ? GL_PAL.norm(it.anchors) : GL_PAL.fromHexes(it.hexes));
   function openPalettes() {
