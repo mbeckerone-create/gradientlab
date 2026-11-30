@@ -59,14 +59,35 @@ const GLAPP = (() => {
     pastel: ['Pastel', [[.88, .07], [.84, .08], [.92, .06], [.8, .09], [.86, .07]]]
   };
   const DEFAULT_ANCHORS = [{ l: .22, c: .09, h: 300 }, { l: .45, c: .19, h: 340 }, { l: .68, c: .17, h: 390 }, { l: .86, c: .11, h: 440 }];
+  // Built-in mesh presets, each made from a bundled palette: palette + layout + seed + effects.
+  // src: webgradients | uigradients | grabient. fx: blur 0–5, grain preset, glow intensity, bands steps, vig.
   const BUILTINS = [
-    { name: 'Dusk Field', seed: 8321, fx: ['blur', 'grain'] },
-    { name: 'Ember Wash', seed: 14417, fx: ['blur', 'glow', 'grain'] },
-    { name: 'Cold Vapour', seed: 2210, fx: ['glow', 'grain'] },
-    { name: 'Contour Map', seed: 60419, fx: ['bands', 'grain'] },
-    { name: 'Night Signal', seed: 773, fx: ['blur', 'glow', 'grain'] },
-    { name: 'Sun Bleed', seed: 31905, fx: ['blur'] }
+    { name: 'Ember Wash', src: 'webgradients', pal: 'Fabled Sunset', layout: 'flow', seed: 14417, blur: .5, grain: 'fine', vig: .3 },
+    { name: 'Night Signal', src: 'webgradients', pal: 'Teen Party', layout: 'scatter', seed: 773, blur: .4, glow: .45, grain: 'fine' },
+    { name: 'Cold Vapour', src: 'grabient', pal: 'Navy to teal glow', layout: 'bloom', seed: 2210, blur: 1.4, grain: 'silver' },
+    { name: 'Dusk Field', src: 'grabient', pal: 'Plum to dusty blue twilight', layout: 'flow', seed: 8321, blur: .6, grain: 'silver', vig: .35 },
+    { name: 'Sun Bleed', src: 'grabient', pal: 'Sunset orange to pink', layout: 'bloom', seed: 31905, blur: 2.2, grain: 'fine' },
+    { name: 'Contour Map', src: 'webgradients', pal: 'Mind Crawl', layout: 'scatter', seed: 60419, bands: 7, grain: 'fine' },
+    { name: 'Magic Hour', src: 'webgradients', pal: 'Magic Ray', layout: 'flow', seed: 5150, blur: .8, grain: 'fine' },
+    { name: 'Aurora', src: 'uigradients', pal: 'Under Blue Green', layout: 'flow', seed: 9001, blur: 1.2, glow: .35, grain: 'fine' },
+    { name: 'Velvet Room', src: 'uigradients', pal: 'Witching Hour', layout: 'scatter', seed: 4242, blur: .5, grain: 'heavy', vig: .45 },
+    { name: 'Neon Halo', src: 'grabient', pal: 'Electric lime violet aura', layout: 'bloom', seed: 1337, blur: .7, glow: .6, grain: 'digital' },
+    { name: 'Deep Current', src: 'grabient', pal: 'Teal nebula starlight', layout: 'flow', seed: 2718, blur: 1, grain: 'fine' },
+    { name: 'Rose Ember', src: 'grabient', pal: 'Rose ember aura', layout: 'bloom', seed: 6060, blur: 1.6, grain: 'silver' },
+    { name: 'Crystal Rain', src: 'webgradients', pal: 'Crystal River', layout: 'scatter', seed: 3141, blur: .9, grain: 'fine' },
+    { name: 'Cosmic Drift', src: 'uigradients', pal: 'Cosmic Fusion', layout: 'scatter', seed: 8080, blur: .6, grain: 'fine', vig: .4 },
+    { name: 'Argon Glow', src: 'uigradients', pal: 'Argon', layout: 'flow', seed: 1818, blur: .7, glow: .5, grain: 'fine' },
+    { name: 'Starfall', src: 'uigradients', pal: 'Starfall', layout: 'bloom', seed: 4040, blur: 1.1, grain: 'paper' },
+    { name: 'Retrowave', src: 'webgradients', pal: 'New Retrowave', layout: 'flow', seed: 1984, blur: .6, grain: 'fine' },
+    { name: 'Ibiza', src: 'uigradients', pal: 'Ibiza Sunset', layout: 'scatter', seed: 7777, blur: 2.6, grain: 'fine' },
+    { name: 'Midnight Bloom', src: 'webgradients', pal: 'Midnight Bloom', layout: 'bloom', seed: 1212, blur: .8, grain: 'silver', vig: .35 },
+    { name: 'Wiretap', src: 'uigradients', pal: 'Wiretap', layout: 'flow', seed: 3030, blur: .5, glow: .4, grain: 'fine' },
+    { name: 'Celestial', src: 'uigradients', pal: 'Celestial', layout: 'scatter', seed: 5555, blur: 1.3, grain: 'fine' },
+    { name: 'Prism', src: 'uigradients', pal: 'JShine', layout: 'scatter', seed: 2468, blur: 3.5, grain: 'cloud' },
+    { name: 'Predawn', src: 'uigradients', pal: 'Predawn', layout: 'flow', seed: 6543, blur: 1.8, grain: 'fine' },
+    { name: 'Vice Sky', src: 'grabient', pal: 'GTA 6 logo', layout: 'flow', seed: 2025, blur: .9, glow: .3, grain: 'fine' }
   ];
+  const SRC_NAMES = { webgradients: 'WebGradients', uigradients: 'uiGradients', grabient: 'Grabient' };
   const ACCENTS = [
     ['Periwinkle', 'oklch(0.74 0.12 268)', '#93a4ec'], ['Amber', 'oklch(0.8 0.14 70)', '#f3b14d'],
     ['Mint', 'oklch(0.8 0.12 165)', '#62d6aa'], ['Rose', 'oklch(0.72 0.15 10)', '#ec7d93']
@@ -117,7 +138,7 @@ const GLAPP = (() => {
     o.w = Math.round(num(d.w, 64, 12000, 1920)); o.h = Math.round(num(d.h, 64, 12000, 1080));
     o.bg = M.validHex(d.bg, D.bg); o.transparent = bool(d.transparent, false);
     o.contrast = num(d.contrast, .3, 2, 1); o.vignette = num(d.vignette, 0, 1, 0); o.blendPow = num(d.blendPow, .2, 8, 2);
-    const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 1, .25) };
+    const b = d.blur || {}; o.blur = { on: bool(b.on, false), amount: num(b.amount, 0, 5, .25) };
     const g = d.glow || {}; o.glow = { on: bool(g.on, false), intensity: num(g.intensity, 0, 3, .5), threshold: num(g.threshold, 0, 1, .62), knee: num(g.knee, 0, .5, .25), radius: num(g.radius, 0, 1, .3), tint: M.validHex(g.tint, '#ffffff') };
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
     const gr = d.grain || {}; const gp = GRAIN_PRESETS[gr.preset] ? gr.preset : 'fine';
@@ -228,7 +249,7 @@ const GLAPP = (() => {
       ts.forEach((t, i) => {
         const along = (t - .5) * span * 1.05, jit = R(-.18, .18);
         const hx = along * dx - jit * dy, hy = along * dy + jit * dx;
-        pts.push(makePoint({ x: .5 + hx / aspect, y: .5 + hy, sx: span / (n - 1) * R(.85, 1.15), sy: R(.7, 1.1), rot: Math.atan2(dy, dx), falloff: R(1, 1.5), pt: t, slot: i, mo: randMo(r) }));
+        pts.push(makePoint({ x: .5 + hx / aspect, y: .5 + hy, sx: span / (n - 1) * R(1.35, 1.75), sy: R(.75, 1.15), rot: Math.atan2(dy, dx), falloff: R(1, 1.5), pt: t, slot: i, mo: randMo(r) }));
       });
     } else if (kind === 'bloom' || (kind === 'flow' && d.palette.angle == null)) {
       ts.forEach((t, i) => {
@@ -289,11 +310,22 @@ const GLAPP = (() => {
     }
     return d;
   }
+  // Builds a built-in preset at the current canvas size. The seed fixes the layout, so it looks the same every time.
   function builtinDoc(b) {
-    const d = roll(b.seed, Object.assign(defaultDoc(), { w: doc.w, h: doc.h, motion: doc.motion, randomizeEffects: false, colorMode: 'free' }));
-    d.name = b.name;
-    d.blur.on = b.fx.includes('blur'); d.glow.on = b.fx.includes('glow'); d.bands.on = b.fx.includes('bands');
-    d.grain = Object.assign(d.grain, GRAIN_PRESETS.fine, { preset: 'fine', on: b.fx.includes('grain') }); delete d.grain.name;
+    const d = defaultDoc();
+    Object.assign(d, { name: b.name, seed: b.seed, w: doc.w, h: doc.h, motion: JSON.parse(JSON.stringify(doc.motion)), colorMode: 'palette' });
+    d.harmony.on = false;
+    const row = (GL_PALETTE_DATA[b.src] || []).find(r => r[0] === b.pal);
+    if (row) Object.assign(d.palette, { name: row[0], source: SRC_NAMES[b.src], angle: row[1], anchors: GL_PAL.fromHexes(row[2].split(' ')), dark: true, flow: 0 });
+    const r = M.mulberry32(b.seed);
+    layoutPoints(d, b.layout, r);
+    d.points.forEach(p => { p.id = 'b' + b.seed + '_' + p.slot; });
+    applyPalette(d); d.bg = paletteBackdrop(d);
+    d.blendPow = 2.2; d.contrast = 1.06; d.vignette = b.vig != null ? b.vig : .25;
+    if (b.blur) d.blur = { on: true, amount: b.blur };
+    if (b.grain) { d.grain = Object.assign({}, d.grain, GRAIN_PRESETS[b.grain], { on: true, preset: b.grain }); delete d.grain.name; }
+    if (b.glow) d.glow = Object.assign({}, d.glow, { on: true, intensity: b.glow });
+    if (b.bands) d.bands = { on: true, steps: b.bands };
     return d;
   }
 
@@ -1034,7 +1066,8 @@ const GLAPP = (() => {
   function inspEffects() {
     const g = doc.grain, gl = doc.glow, w = doc.warp;
     const out = [
-      fxSec('Blur', doc.blur, () => [slider({ label: 'Amount', min: 0, max: 1, get: () => doc.blur.amount, set: v => doc.blur.amount = v })]),
+      fxSec('Blur', doc.blur, () => [slider({ label: 'Amount', min: 0, max: 5, step: .01, get: () => doc.blur.amount, set: v => doc.blur.amount = v }),
+        h('div', { class: 'hint' }, 'Up to 1 softens the edges. 2 to 5 melts everything into a haze, good for calm LED backgrounds.')]),
       fxSec('Grain', g, () => [
         select({ label: 'Preset', options: Object.entries(GRAIN_PRESETS).map(([k, v]) => [k, v.name]), get: () => g.preset, set: v => { const pr = GRAIN_PRESETS[v]; Object.assign(g, { preset: v, amount: pr.amount, size: pr.size, rough: pr.rough, color: pr.color, resp: pr.resp, bite: pr.bite }); } }),
         slider({ label: 'Amount', min: 0, max: .4, step: .005, get: () => g.amount, set: v => g.amount = v }),
@@ -1353,13 +1386,35 @@ const GLAPP = (() => {
   /* ── Palette browser ── */
   let grabSession = []; // used when the browser blocks storage
   const grabStore = () => { const v = store.get('gradientlab.grabient.v1'); return Array.isArray(v) ? v : grabSession; };
+  // Favourite palettes: a list of "Source|Name" keys, newest first
+  let favSession = [];
+  const favKey = it => `${it.source}|${it.name}`;
+  const getFavs = () => { const v = store.get('gradientlab.favs.v1'); return Array.isArray(v) ? v : favSession; };
+  const setFavs = list => { favSession = list; store.set('gradientlab.favs.v1', list); };
+  const STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.8z"/></svg>';
   function openPalettes() {
     const D = GL_PALETTE_DATA;
     let src = ui.palSrc || 'webgradients', layout = ui.palLayout || 'flow', q = '';
     const row = (r, source) => ({ name: r[0], source, angle: r[1], hexes: r[2].split(' ') });
-    const items = () => src === 'grabient'
+    const fromSource = s => s === 'grabient'
       ? [...grabStore().map(g => ({ name: g.name, source: 'Grabient', angle: g.angle, anchors: g.anchors })), ...D.grabient.map(r => row(r, 'Grabient'))]
-      : D[src].map(r => row(r, src === 'webgradients' ? 'WebGradients' : 'uiGradients'));
+      : D[s].map(r => row(r, s === 'webgradients' ? 'WebGradients' : 'uiGradients'));
+    const items = () => {
+      const favs = getFavs(), rank = new Map(favs.map((k, i) => [k, i]));
+      if (src === 'favs') {
+        const all = [...fromSource('webgradients'), ...fromSource('uigradients'), ...fromSource('grabient')];
+        const seen = new Set();
+        return all.filter(it => { const k = favKey(it); if (!rank.has(k) || seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => rank.get(favKey(a)) - rank.get(favKey(b)));
+      }
+      // starred palettes move to the top of their own list, in the order you starred them
+      const list = fromSource(src);
+      return [...list.filter(it => rank.has(favKey(it))).sort((a, b) => rank.get(favKey(a)) - rank.get(favKey(b))), ...list.filter(it => !rank.has(favKey(it)))];
+    };
+    const toggleFav = it => {
+      const k = favKey(it), favs = getFavs();
+      setFavs(favs.includes(k) ? favs.filter(x => x !== k) : [k, ...favs]);
+      favTab.textContent = `★ Favourites · ${getFavs().length}`;
+    };
     const search = h('input', { class: 'txt', type: 'search', placeholder: 'Search by name, like sunset or ocean', 'aria-label': 'Search palettes' });
     const grid = h('div', { class: 'pal-grid' }), count = h('span', { class: 'hint' });
     const imp = h('input', { class: 'txt', placeholder: 'Paste a grabient.com palette or collection link', 'aria-label': 'Grabient link', spellcheck: 'false' });
@@ -1369,11 +1424,16 @@ const GLAPP = (() => {
     const render = () => {
       impRow.hidden = src !== 'grabient'; grid.innerHTML = '';
       const list = items().filter(it => !q || it.name.toLowerCase().includes(q));
+      const favSet = new Set(getFavs());
       list.forEach(it => {
-        const bg = it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90);
-        grid.append(h('button', { class: 'pal-card', title: `${it.name} · ${it.source}`, onclick: () => apply(it) }, h('span', { class: 'pal-strip', style: `background:${bg}` }), h('span', { class: 'pal-name' }, it.name)));
+        const bg = it.hexes ? GL_PAL.cssHexes(it.hexes, 90) : GL_PAL.css(it.anchors, 90), fav = favSet.has(favKey(it));
+        const star = h('button', { class: 'pal-star' + (fav ? ' on' : ''), 'aria-pressed': String(fav), 'aria-label': fav ? `Remove ${it.name} from favourites` : `Add ${it.name} to favourites`, title: fav ? 'Remove from favourites' : 'Add to favourites', html: STAR,
+          onclick: e => { e.stopPropagation(); toggleFav(it); render(); } });
+        grid.append(h('div', { class: 'pal-card' + (fav ? ' fav' : ''), role: 'button', tabindex: 0, title: `${it.name} · ${it.source}`, onclick: () => apply(it), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apply(it); } } },
+          h('span', { class: 'pal-strip', style: `background:${bg}` }, star),
+          h('span', { class: 'pal-name' }, it.name, src === 'favs' ? h('small', {}, it.source) : null)));
       });
-      if (!list.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, 'No palettes match that name.'));
+      if (!list.length) grid.append(h('div', { class: 'empty', style: 'grid-column:1/-1' }, src === 'favs' && !q ? 'No favourites yet. Tap the star on any palette and it shows up here, and at the top of its own list.' : 'No palettes match that name.'));
       count.textContent = `${list.length} palette${list.length === 1 ? '' : 's'}`;
     };
     function apply(it) {
@@ -1415,10 +1475,12 @@ const GLAPP = (() => {
     };
     imp.addEventListener('keydown', e => { if (e.key === 'Enter') impBtn.click(); });
     search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); render(); });
+    const srcSeg = pickSeg([['favs', `★ Favourites · ${getFavs().length}`], ['webgradients', `WebGradients · ${D.webgradients.length}`], ['uigradients', `uiGradients · ${D.uigradients.length}`], ['grabient', 'Grabient']], src, v => { src = ui.palSrc = v; render(); });
+    const favTab = srcSeg.querySelector('[data-v="favs"]');
     const m = openModal({
       title: 'Palettes',
       body: [search,
-        pickSeg([['webgradients', `WebGradients · ${D.webgradients.length}`], ['uigradients', `uiGradients · ${D.uigradients.length}`], ['grabient', 'Grabient']], src, v => { src = ui.palSrc = v; render(); }),
+        srcSeg,
         impRow,
         h('div', { class: 'pal-opts' }, h('span', { class: 'glabel' }, 'Arrange'), pickSeg([['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom'], ['keep', 'Keep my points']], layout, v => { layout = ui.palLayout = v; }),
           h('label', { class: 'check' }, h('span', { class: 'switch' }, dark, h('span')), 'Dark stage')),
@@ -1458,13 +1520,15 @@ const GLAPP = (() => {
     async function refresh() {
       grid.innerHTML = '';
       let user = []; try { user = (await LIB.all()).sort((a, b) => (b.at || 0) - (a.at || 0)); } catch { toast('The library could not open browser storage.', 'warn'); }
-      const items = [...user, ...BUILTINS.map(b => ({ id: 'b:' + b.name, name: b.name, builtin: true, b }))];
-      items.forEach(it => {
+      const items = [...user, ...BUILTINS.map(b => ({ id: `b:${b.name}:${doc.w}x${doc.h}`, name: b.name, builtin: true, b }))];
+      items.forEach((it, i) => {
+        if (it.builtin && (i === 0 || !items[i - 1].builtin)) grid.append(h('div', { class: 'glabel', style: 'grid-column:1/-1;margin-top:6px' }, `Built-in · ${BUILTINS.length} made from the colour palettes`));
         if (it.builtin && !builtinThumbs[it.id]) builtinThumbs[it.id] = GL_EXPORT.thumb(builtinDoc(it.b));
         const thumb = it.builtin ? builtinThumbs[it.id] : it.thumb;
-        const card = h('div', { class: 'lib-card', role: 'button', tabindex: 0, 'aria-label': 'Load ' + it.name },
+        const card = h('div', { class: 'lib-card', role: 'button', tabindex: 0, 'aria-label': 'Load ' + it.name, title: it.builtin ? `${it.b.pal} · ${SRC_NAMES[it.b.src]}` : it.name },
           thumb ? h('img', { src: thumb, alt: '' }) : h('div', { class: 'ph' }),
           h('div', { class: 'meta' }, h('b', {}, it.name), it.builtin ? h('span', { class: 'tag' }, 'built-in') : null),
+          it.builtin ? h('div', { class: 'lib-sub' }, `${it.b.pal} · ${SRC_NAMES[it.b.src]}`) : null,
           it.builtin ? null : h('button', { class: 'x', 'aria-label': 'Delete ' + it.name, html: '×', onclick: async e => { e.stopPropagation(); await LIB.del(it.id); toast(`Deleted “${it.name}”.`); refresh(); } }));
         const load = () => { loadDoc(it.builtin ? builtinDoc(it.b) : it.state); fitView(); m.close(); toast(`Loaded “${it.name}”. Undo brings back what you had.`); };
         card.addEventListener('click', load); card.addEventListener('keydown', e => { if (e.key === 'Enter') load(); });

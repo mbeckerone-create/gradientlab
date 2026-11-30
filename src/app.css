@@ -229,8 +229,19 @@ input[type=range].rng.custom-track { --track: var(--ct); }
 .pal-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px; border: var(--b) solid var(--line); background: var(--s2); text-align: left; min-width: 0; }
 .pal-card:hover { border-color: var(--line2); }
 .pal-card:focus-visible { outline: 2px solid var(--accent); }
-.pal-strip { height: 52px; border-radius: 7px; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; }
+.pal-card { cursor: pointer; }
+.pal-strip { position: relative; height: 52px; border-radius: 7px; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; }
 .pal-name { font-size: 12px; color: var(--fg2); padding: 0 2px 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pal-name small { margin-left: 6px; color: var(--fg3); font-size: 11px; }
+/* star: strip r 7, star sits 4px in → its own round shape, no nesting maths needed */
+.pal-star { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; background: rgb(0 0 0 / .38); color: #fff; opacity: 0; transition: opacity var(--t) var(--ease), transform 150ms var(--ease); backdrop-filter: blur(4px); }
+.pal-star svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; }
+.pal-card:hover .pal-star, .pal-card:focus-within .pal-star, .pal-star.on { opacity: 1; }
+.pal-star:hover { transform: scale(1.1); }
+.pal-star.on { color: oklch(0.86 0.16 85); }
+.pal-star.on svg { fill: currentColor; }
+.pal-card.fav { border-color: color-mix(in oklch, oklch(0.86 0.16 85) 45%, var(--line)); }
+@media (pointer: coarse) { .pal-star { opacity: .85; } }
 
 /* ── Stage ── */
 .stage { grid-area: stage; position: relative; overflow: hidden; border-radius: var(--r); background:
@@ -311,6 +322,7 @@ input[type=range].rng.custom-track { --track: var(--ct); }
 .lib-card img, .lib-card .ph { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 7px; display: block; background: var(--s3); }
 .lib-card .meta { display: flex; align-items: center; gap: 6px; padding: 0 4px 2px; }
 .lib-card .meta b { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-sub { font-size: 11px; color: var(--fg3); padding: 0 4px 2px; margin-top: -4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-card .x { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .55); color: #fff; display: none; place-items: center; }
 .lib-card:hover .x { display: grid; }
 .tag { font-size: 10.5px; color: var(--fg3); border: var(--b) solid var(--line); border-radius: 999px; padding: 0 6px; }

@@ -326,6 +326,16 @@ const GL_RENDER = (() => {
     function bindTex(unit, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); }
     function draw(fb, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
+    /* Blur amount 0–5. Up to 1 it matches the original spec exactly (2 + round(2a) passes,
+       radius 0.0015 + a^1.5·0.009, ×1.65 per pass). Above 1 the total spread keeps growing
+       (∝ a^1.1) while the pass count is capped at 6. */
+    const rms = n => Math.sqrt(Array.from({ length: n }, (_, i) => Math.pow(1.65, 2 * i)).reduce((s, v) => s + v, 0));
+    function blurPlan(a) {
+      a = Math.max(0, Math.min(5, a));
+      if (a <= 1) return { passes: 2 + Math.round(a * 2), r0: 0.0015 + Math.pow(a, 1.5) * 0.009 };
+      const total1 = (0.0015 + 0.009) * rms(4), passes = Math.min(6, 2 + Math.round(a * 2));
+      return { passes, r0: total1 * Math.pow(a, 1.1) / rms(passes) };
+    }
     function blurChain(srcTex, w, h, passes, radius, grow, nameA, nameB) {
       const A = target(nameA, w, h), B = target(nameB, w, h);
       gl.useProgram(P.blur.p); const u = P.blur.u;
@@ -385,8 +395,10 @@ const GL_RENDER = (() => {
         bindTex(0, baseTex); draw(W.fb, w, h); baseTex = W.tex;
       }
       if (f.blur && f.blur.on) {
-        const a = f.blur.amount;
-        baseTex = blurChain(baseTex, Math.ceil(w / 2), Math.ceil(h / 2), 2 + Math.round(a * 2), 0.0015 + Math.pow(a, 1.5) * 0.009, 1.65, 'blurA', 'blurB');
+        const p = blurPlan(f.blur.amount);
+        // past 1, render the chain at quarter size: smoother at big radii and much faster
+        const div = f.blur.amount > 1 ? 4 : 2;
+        baseTex = blurChain(baseTex, Math.ceil(w / div), Math.ceil(h / div), p.passes, p.r0, 1.65, 'blurA', 'blurB');
       }
       let glowTex = null;
       if (f.glow && f.glow.on) {
