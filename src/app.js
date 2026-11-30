@@ -66,10 +66,10 @@ const GLAPP = (() => {
   // src: webgradients | uigradients | grabient. fx: blur 0–5, grain preset, glow intensity, bands steps, vig.
   const BUILTINS = [
     // classic gradient styles first (style: true); a palette recolours any of them
-    { name: 'Circle', style: true, blend: 1, src: 'webgradients', pal: 'Fabled Sunset', layout: 'circle', seed: 101, blur: .5, grain: 'fine', vig: .15 },
-    { name: 'Linear', style: true, blend: 1, src: 'webgradients', pal: 'Magic Ray', layout: 'linear', seed: 102, blur: .4, grain: 'fine', vig: .1 },
-    { name: 'Diagonal', style: true, blend: 1, src: 'webgradients', pal: 'Frozen Heat', layout: 'diagonal', seed: 103, blur: .4, grain: 'fine', vig: .1 },
-    { name: 'Horizon', style: true, blend: 1, src: 'grabient', pal: 'Sunset orange to pink', layout: 'horizon', seed: 104, blur: .4, grain: 'fine', vig: .1 },
+    { name: 'Circle', style: true, menu: true, blend: 1, src: 'webgradients', pal: 'Fabled Sunset', layout: 'circle', seed: 101, blur: .5, grain: 'fine', vig: .15 },
+    { name: 'Linear', style: true, menu: true, blend: 1, src: 'webgradients', pal: 'Magic Ray', layout: 'linear', seed: 102, blur: .4, grain: 'fine', vig: .1 },
+    { name: 'Diagonal', style: true, menu: true, blend: 1, src: 'webgradients', pal: 'Frozen Heat', layout: 'diagonal', seed: 103, blur: .4, grain: 'fine', vig: .1 },
+    { name: 'Horizontal', style: true, menu: true, blend: 1, src: 'grabient', pal: 'Sunset orange to pink', layout: 'horizon', seed: 104, blur: .4, grain: 'fine', vig: .1 },
     { name: 'Four corners', style: true, src: 'uigradients', pal: 'JShine', layout: 'corners', seed: 105, blur: .6, grain: 'fine', vig: .15 },
     { name: 'Spotlight', style: true, src: 'grabient', pal: 'Navy to teal glow', layout: 'spotlight', seed: 106, blur: .6, grain: 'fine', vig: .3 },
     { name: 'Aurora', style: true, src: 'uigradients', pal: 'Under Blue Green', layout: 'aurora', seed: 107, blur: .8, glow: .3, grain: 'fine', vig: .25 },
@@ -2015,7 +2015,7 @@ const GLAPP = (() => {
     search.oninput = () => { q = search.value.trim().toLowerCase(); fill(); };
     fill();
     // mesh picker: gradient styles (Circle is the default), Blank, and More… for the whole Mesh Library
-    const styles = BUILTINS.filter(b => b.style);
+    const styles = BUILTINS.filter(b => b.menu);   // Circle, Linear, Diagonal, Horizontal; the rest live in the Mesh Library
     let mesh = { kind: 'builtin', b: styles[0], name: styles[0].name };
     const meshGrid = h('div', { class: 'wl-meshes' }), meshNow = h('span', { class: 'wl-now' }, mesh.name);
     const thumbCache = new Map();

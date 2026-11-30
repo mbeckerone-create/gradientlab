@@ -8,6 +8,12 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.9.1 · 2026-11-29
+
+- The main menu's mesh picker has six tiles: Circle, Linear, Diagonal, Horizontal, Blank canvas and Mesh Library.
+- Four corners, Spotlight, Aurora and Conic moved off the main menu. You'll still find them under Gradient styles in the Mesh Library.
+- Horizon is renamed Horizontal.
+
 ## 1.9.0 · 2026-11-29
 
 - **Project files:**
