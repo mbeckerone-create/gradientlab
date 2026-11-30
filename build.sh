@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds gradient-lab.html (one self-contained file) from src/.
+# Builds index.html (one self-contained file) from src/.
 # Lines like  /*@include src/x.css*/  or  //@include src/x.js  are replaced by that file.
 cd "$(dirname "$0")" || exit 1
-out="gradient-lab.html"
+out="index.html"
 : > "$out.tmp"
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
