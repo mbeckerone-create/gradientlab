@@ -307,6 +307,7 @@ const GL_EXPORT = (() => {
     const out = [`<?xml version="1.0" encoding="UTF-8"?>`,
       `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
       `<title>${(d.name || 'Gradient').replace(/[<&>"]/g, '')}</title>`,
+      `<desc>Made with Gradient Lab v${GL_VERSION}</desc>`,
       `<defs><clipPath id="artboard"><rect width="${W}" height="${H}"/></clipPath>${defs.join('')}</defs>`];
     if (!d.transparent && style !== 'outlines') out.push(`<g id="Backdrop"><rect width="${W}" height="${H}" fill="${d.bg}"/></g>`);
     if (style === 'exact' && o.exactPng) out.push(`<g id="Exact_render"><image width="${W}" height="${H}" preserveAspectRatio="none" xlink:href="${o.exactPng}" href="${o.exactPng}"/></g>`);

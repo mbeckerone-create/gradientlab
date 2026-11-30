@@ -52,6 +52,11 @@ bash build.sh
 | `src/app.js` | Document model, generator, harmony, canvas tools, inspector, library |
 | `src/export.js` | Image, video (WebCodecs + mp4-muxer/webm-muxer) and SVG export |
 
+## Versions
+
+- The current version is in `VERSION` and shows in the app under Settings. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+- To start a new version, run `bash tools/bump.sh patch` (or `minor` / `major`), write its notes in the changelog, then commit and tag it (`git tag v1.3.1`).
+
 ## Storage
 
 - The current document autosaves in the browser (`gradientlab.session.v4`).

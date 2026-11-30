@@ -143,7 +143,7 @@ const GLAPP = (() => {
     const bd = d.bands || {}; o.bands = { on: bool(bd.on, false), steps: Math.round(num(bd.steps, 2, 32, 6)) };
     const gr = d.grain || {}; const gp = GRAIN_PRESETS[gr.preset] ? gr.preset : 'fine';
     o.grain = { on: bool(gr.on, false), preset: gp, amount: num(gr.amount, 0, .5, .07), size: num(gr.size, .2, 20, 1.1), rough: num(gr.rough, .05, .95, .35), color: num(gr.color, 0, 1, .12), resp: num(gr.resp, 0, 1, .6), bite: num(gr.bite, 0, 1, .55), seed: Math.round(num(gr.seed, 0, 999, 7)) };
-    o.randomizeEffects = bool(d.randomizeEffects, false);
+    o.randomizeEffects = false; // retired in 1.3.0: Shuffle always keeps effects
     const w = d.warp || {}; const N = Math.round(num(w.gridLines, 2, 8, 4));
     let gp2 = Array.isArray(w.gridPoints) && w.gridPoints.length === N * N ? w.gridPoints.map(q => ({ dx: num(q && q.dx, -.5, .5, 0), dy: num(q && q.dy, -.5, .5, 0) })) : gridFor(N);
     o.warp = { on: bool(w.on, false), mode: w.mode === 'pins' ? 'pins' : 'grid', gridLines: N, gridPoints: gp2,
@@ -239,8 +239,8 @@ const GLAPP = (() => {
   }
   function applyColour(d) { if (d.colorMode === 'wheel') applyHarmony(d); else if (d.colorMode === 'palette') applyPalette(d); }
   // New point arrangements that show a palette off. Positions are in uv; sizes in canvas-height units.
-  function layoutPoints(d, kind, r = Math.random) {
-    const A = d.palette.anchors, n = clamp(A.length + 1, 4, 7), aspect = d.w / d.h, pts = [];
+  function layoutPoints(d, kind, r = Math.random, count) {
+    const A = d.palette.anchors, n = count ? clamp(count, 2, 16) : clamp(A.length + 1, 4, 7), aspect = d.w / d.h, pts = [];
     const R = (a, b) => a + (b - a) * r();
     const ts = Array.from({ length: n }, (_, i) => i / (n - 1));
     if (kind === 'flow' && d.palette.angle != null) {
@@ -269,8 +269,9 @@ const GLAPP = (() => {
     const r = M.mulberry32(seed); const R = (a, b) => a + (b - a) * r();
     const base = prev ? normalize(JSON.parse(JSON.stringify(prev))) : defaultDoc();
     const d = defaultDoc();
-    Object.assign(d, { name: base.name, w: base.w, h: base.h, transparent: base.transparent, motion: base.motion, harmony: base.harmony, randomizeEffects: base.randomizeEffects, colorMode: base.colorMode, palette: base.palette });
-    if (!base.randomizeEffects) Object.assign(d, { blur: base.blur, glow: base.glow, bands: base.bands, grain: base.grain, warp: base.warp, adj: base.adj });
+    Object.assign(d, { name: base.name, w: base.w, h: base.h, transparent: base.transparent, motion: base.motion, harmony: base.harmony, colorMode: base.colorMode, palette: base.palette });
+    // Shuffle never touches effects: keep the current blur, glow, bands, grain, warp, global colour and vignette
+    Object.assign(d, { blur: base.blur, glow: base.glow, bands: base.bands, grain: base.grain, warp: base.warp, adj: base.adj, vignette: base.vignette });
     d.seed = seed;
     const n = 3 + Math.floor(r() * 3);
     const baseH = r() * 360;
@@ -291,14 +292,7 @@ const GLAPP = (() => {
       }));
     }
     d.bg = M.lchToHex(R(.1, .17), R(.01, .045), baseH);
-    d.blendPow = R(1.5, 3.1); d.contrast = R(.96, 1.2); d.vignette = r() < .38 ? R(.15, .5) : 0;
-    if (base.randomizeEffects) {
-      d.blur = { on: r() < .5, amount: R(.1, .6) };
-      const keys = Object.keys(GRAIN_PRESETS).slice(1); const gk = keys[Math.floor(r() * keys.length)];
-      d.grain = Object.assign({}, d.grain, GRAIN_PRESETS[gk], { on: r() < .6, preset: gk }); delete d.grain.name;
-      d.glow = Object.assign({}, d.glow, { on: r() < .3, intensity: R(.3, .9), threshold: R(.5, .75) });
-      d.bands = { on: r() < .12, steps: 4 + Math.floor(r() * 8) };
-    }
+    d.blendPow = R(1.5, 3.1); d.contrast = R(.96, 1.2); r(); // r() keeps old seeds producing the same layout
     if (d.colorMode === 'palette') {
       // palette locked: new shapes and places, same colours
       const ts = d.points.map((_, i) => i / Math.max(1, d.points.length - 1));
@@ -891,6 +885,7 @@ const GLAPP = (() => {
     doc.colorMode = v; doc.harmony.on = v === 'wheel';
     if (v === 'wheel') { const s = selPt() || doc.points[0]; if (s && doc.harmony.mode !== 'custom') deriveBase(doc, s); applyHarmony(doc); }
     if (v === 'palette') applyPalette(doc);
+    refreshLeft();
   }
   function pickSeg(options, value, onPick) {
     const wrap = h('div', { class: 'seg full' }, h('span', { class: 'thumb' }));
@@ -914,8 +909,7 @@ const GLAPP = (() => {
     out.push(p ? pointColourSec(p) : noPoint());
     out.push(sec('Mix',
       slider({ label: 'Blend', min: .2, max: 6, step: .05, get: () => doc.blendPow, set: v => doc.blendPow = v }),
-      slider({ label: 'Contrast', min: .5, max: 1.6, get: () => doc.contrast, set: v => doc.contrast = v }),
-      slider({ label: 'Vignette', min: 0, max: 1, get: () => doc.vignette, set: v => doc.vignette = v })));
+      slider({ label: 'Contrast', min: .5, max: 1.6, get: () => doc.contrast, set: v => doc.contrast = v })));
     out.push(sec('Global colour',
       slider({ label: 'Hue shift', min: -180, max: 180, step: 1, fmt: v => Math.round(v) + '°', get: () => doc.adj.h, set: v => doc.adj.h = v }),
       slider({ label: 'Saturation', min: 0, max: 2, fmt: v => Math.round(v * 100) + '%', get: () => doc.adj.s, set: v => doc.adj.s = v }),
@@ -1051,16 +1045,28 @@ const GLAPP = (() => {
       } }, '+ Keyframe'),
       h('button', { class: 'btn sm', disabled: P.anchors.length <= 2 ? true : null, onclick: () => { P.anchors.splice(ui.kf, 1); ui.kf = Math.max(0, ui.kf - 1); GL_PAL.unwrap(P.anchors); applyPalette(doc); changed(true); commit(); } }, '− Keyframe'),
       h('button', { class: 'btn sm', onclick: () => { P.anchors.reverse(); applyPalette(doc); changed(true); commit(); } }, 'Reverse'));
-    const lay = h('div', { class: 'row' }, ...[['flow', 'Flow'], ['scatter', 'Scatter'], ['bloom', 'Bloom']].map(([k, l]) => h('button', { class: 'btn sm', onclick: () => { layoutPoints(doc, k); ui.sel = doc.points[0].id; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); changed(true); commit(); } }, l)));
     return [
       sec('Palette',
         h('div', { class: 'pal-head' }, h('div', { class: 'pal-title' }, h('b', {}, P.name || 'Untitled palette'), h('span', { class: 'hint' }, P.source)), h('button', { class: 'btn sm primary', onclick: () => openPalettes() }, 'Browse…')),
-        strip, h('div', { class: 'hint' }, 'Click a keyframe above the strip to edit it. Drag the numbered markers below it to move points along the palette.'),
-        kfCtl, tools),
-      sec('Arrange points', lay,
-        toggle({ label: 'Dark stage: deep backdrop and softer highlights, for LED walls', get: () => P.dark, set: v => { P.dark = v; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); } }),
-        h('div', { class: 'hint' }, 'Flow lines the points up along the palette’s angle, Scatter places them at random, Bloom grows from the centre. Shuffle keeps this palette.'))
+        strip, h('div', { class: 'hint' }, 'Click a keyframe above the strip to edit it. Drag the numbered markers below it to move points along the palette. Arrange points and Dark stage are in the left panel.'),
+        kfCtl, tools)
     ];
+  }
+  // Arrange points (left panel). In Palette mode the layout is rebuilt around the palette;
+  // in Free / Wheel mode the points keep their colours and shapes and only move.
+  function arrangePoints(kind) {
+    if (doc.colorMode === 'palette') {
+      layoutPoints(doc, kind); applyPalette(doc); doc.bg = paletteBackdrop(doc);
+    } else {
+      const old = doc.points.slice();
+      if (!old.length) { toast('Add a point first.'); return; }
+      layoutPoints(doc, kind, Math.random, old.length);
+      const keep = ['id', 'on', 'L', 'C', 'H', 'L2', 'C2', 'H2', 'fill', 'gAngle', 'gHard', 'opacity', 'shape', 'blend', 'round', 'sides', 'star', 'custom', 'slot'];
+      doc.points.forEach((p, i) => keep.forEach(k => { p[k] = old[i][k]; }));
+    }
+    if (!selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
+    refreshLeft(); changed(true); commit();
+    toast({ flow: 'Points lined up along the palette angle.', scatter: 'Points scattered.', bloom: 'Points grown from the centre.' }[kind]);
   }
 
   function inspEffects() {
@@ -1084,6 +1090,8 @@ const GLAPP = (() => {
         slider({ label: 'Radius', min: 0, max: 1, get: () => gl.radius, set: v => gl.radius = v }),
         colorCtl({ label: 'Tint', get: () => M.hexToLch(gl.tint), set: c => gl.tint = M.lchToHex(c.L, c.C, c.H) })]),
       fxSec('Bands', doc.bands, () => [slider({ label: 'Steps', min: 2, max: 24, step: 1, get: () => doc.bands.steps, set: v => doc.bands.steps = v })]),
+      sec(null, h('div', { class: 'fx-head' }, h('h4', {}, 'Vignette')),
+        slider({ label: 'Amount', min: 0, max: 1, fmt: v => (v ? Math.round(v * 100) + '%' : 'Off'), get: () => doc.vignette, set: v => doc.vignette = v })),
       fxSec('Warp', w, () => [
         seg({ label: 'Warp mode', options: [['grid', 'Grid'], ['pins', 'Pins']], get: () => w.mode, set: v => w.mode = v }),
         ...(w.mode === 'grid' ? [
@@ -1157,9 +1165,11 @@ const GLAPP = (() => {
       const sw = p.fill === 1 ? `linear-gradient(135deg in oklch, ${a}, ${b})` : p.fill === 2 ? `radial-gradient(circle in oklch, ${a}, ${b})` : a;
       const eye = h('button', { class: 'leye', 'aria-label': p.on ? 'Hide point' : 'Show point', title: p.on ? 'Hide' : 'Show', html: p.on ? '<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/></svg>' });
       eye.addEventListener('click', e => { e.stopPropagation(); p.on = !p.on; changed(); commit(); });
+      const more = h('button', { class: 'leye lmore', 'aria-label': `More actions for point ${i + 1}`, 'aria-haspopup': 'menu', title: 'More', html: '<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>' });
+      more.addEventListener('click', e => { e.stopPropagation(); openLayerMenu(more, p); });
       const li = h('li', { class: 'layer' + (p.id === ui.sel ? ' sel' : '') + (p.on ? '' : ' off'), draggable: 'true' },
         h('span', { class: 'lnum mono' }, i + 1), h('span', { class: 'lsw', style: `background:${sw}` }),
-        h('span', { class: 'lname' }, SHAPES[p.shape], p.blend ? h('small', {}, BLENDS[p.blend]) : null), eye);
+        h('span', { class: 'lname' }, SHAPES[p.shape], p.blend ? h('small', {}, BLENDS[p.blend]) : null), eye, more);
       li.addEventListener('click', () => { ui.sel = p.id; renderLayers(); buildInspector(); drawOverlay(); });
       li.addEventListener('dragstart', e => { dragLayer = i; e.dataTransfer.effectAllowed = 'move'; });
       li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('drop-before'); });
@@ -1173,33 +1183,49 @@ const GLAPP = (() => {
     const hb = $('#harmBadge');
     hb.hidden = doc.colorMode === 'free';
     hb.textContent = doc.colorMode === 'wheel' ? HARM[doc.harmony.mode].name : 'Palette';
-    $('#btnDup').disabled = $('#btnDel').disabled = !selPt();
   }
 
   /* ── Left panel: seed, canvas ── */
   function refreshLeft() {
     $('#seedInput').value = doc.seed;
-    $('#randFx').checked = doc.randomizeEffects;
     $('#bgColor').value = doc.bg; $('#bgHex').value = doc.bg; $('#bgSwatch').style.background = doc.bg;
     $('#transp').checked = doc.transparent;
+    $('#darkRow').hidden = doc.colorMode !== 'palette'; $('#darkStage').checked = doc.palette.dark;
     const lbl = `${doc.w} × ${doc.h}`; $('#btnCanvas').textContent = lbl; $('#btnCanvas2').textContent = lbl;
     const s = SIZES.find(z => z[1] === doc.w && z[2] === doc.h) || LED_SIZES.find(z => z[1] === doc.w && z[2] === doc.h);
     $('#stageChip').textContent = s ? `${s[0]} · ${doc.w}×${doc.h}` : `${doc.w}×${doc.h}`;
     if (document.activeElement !== $('#docName')) $('#docName').value = doc.name;
   }
+  document.querySelectorAll('#arrangeRow [data-arrange]').forEach(b => b.addEventListener('click', () => arrangePoints(b.dataset.arrange)));
+  $('#darkStage').onchange = e => { doc.palette.dark = e.target.checked; applyPalette(doc); doc.bg = paletteBackdrop(doc); refreshLeft(); changed(true); commit(); };
   function shuffle() { loadDoc(roll(1 + Math.floor(Math.random() * 99998), doc)); }
   $('#btnShuffle').onclick = shuffle;
   $('#btnApplySeed').onclick = () => { const s = parseInt($('#seedInput').value, 10); if (Number.isFinite(s) && s >= 0) loadDoc(roll(s, doc)); else toast('A seed is a whole number, like 1024.'); };
   $('#seedInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnApplySeed').click(); });
-  $('#randFx').onchange = e => { doc.randomizeEffects = e.target.checked; commit(); };
   $('#bgColor').oninput = e => { doc.bg = e.target.value; refreshLeft(); requestRender(); svgPreviewSoon(); };
   $('#bgColor').onchange = () => commit();
   $('#bgHex').onchange = e => { const v = M.validHex(e.target.value, null); if (v) { doc.bg = v; commit(); } refreshLeft(); requestRender(); svgPreviewSoon(); };
   $('#transp').onchange = e => { doc.transparent = e.target.checked; board.classList.toggle('transparent', doc.transparent); requestRender(); svgPreviewSoon(); commit(); };
   $('#docName').onchange = e => { doc.name = e.target.value.trim().slice(0, 80) || 'Untitled'; commit(); };
   $('#btnAddPt').onclick = () => addPoint();
-  $('#btnDup').onclick = duplicatePoint;
-  $('#btnDel').onclick = deletePoint;
+  // ⋯ menu on each layer row
+  function openLayerMenu(_, p) {
+    ui.sel = p.id; renderLayers(); buildInspector(); drawOverlay();
+    const i = doc.points.indexOf(p), n = doc.points.length;
+    // the list was just redrawn, so anchor to the fresh ⋯ button for this row
+    const anchor = $('#layerList').children[i].querySelector('.lmore');
+    const item = (label, fn, opts = {}) => h('button', { class: 'menu-item' + (opts.danger ? ' danger' : ''), role: 'menuitem', disabled: opts.disabled ? true : null, onclick: () => { closePop(); fn(); } },
+      h('span', {}, label), opts.key ? h('kbd', {}, opts.key) : null);
+    const move = d => { const [m] = doc.points.splice(i, 1); doc.points.splice(i + d, 0, m); changed(true); commit(); };
+    openPop(anchor, [h('div', { class: 'menu', role: 'menu', 'aria-label': `Point ${i + 1}` },
+      item('Duplicate', duplicatePoint, { disabled: n >= 16 }),
+      item('Move up', () => move(-1), { disabled: i === 0 }),
+      item('Move down', () => move(1), { disabled: i === n - 1 }),
+      item(p.on ? 'Hide' : 'Show', () => { p.on = !p.on; changed(); commit(); }),
+      h('div', { class: 'menu-sep' }),
+      item('Delete', deletePoint, { danger: true, key: '⌫' }))], 'pop-menu');
+    const first = pop && pop.querySelector('.menu-item:not([disabled])'); if (first) first.focus();
+  }
   $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
   $('#btnCanvas').onclick = e => openCanvasPop(e.currentTarget);
   $('#btnCanvas2').onclick = e => openCanvasPop(e.currentTarget);
@@ -1298,13 +1324,15 @@ const GLAPP = (() => {
   /* ── Popovers & modals ── */
   let pop = null;
   function closePop() { if (pop) { pop.remove(); pop = null; } }
-  function openPop(anchor, content) {
+  function openPop(anchor, content, cls) {
     closePop();
-    pop = h('div', { class: 'pop', role: 'dialog' }, ...content);
+    pop = h('div', { class: 'pop' + (cls ? ' ' + cls : ''), role: 'dialog' }, ...content);
     document.body.append(pop);
     const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth;
     pop.style.top = Math.min(r.bottom + 6, window.innerHeight - pop.offsetHeight - 8) + 'px';
-    pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 8, window.innerWidth - pw - 8) + 'px';
+    // menus line up with the button's right edge; other popovers centre on it
+    const left = cls === 'pop-menu' ? r.right - pw : r.left + r.width / 2 - pw / 2;
+    pop.style.left = clamp(left, 8, window.innerWidth - pw - 8) + 'px';
     setTimeout(() => document.addEventListener('pointerdown', outside), 0);
     function outside(e) { if (pop && !pop.contains(e.target) && !anchor.contains(e.target)) { closePop(); document.removeEventListener('pointerdown', outside); } }
   }
@@ -1334,7 +1362,10 @@ const GLAPP = (() => {
     openPop(anchor, [
       h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Theme'), themeSeg),
       h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Accent'), sw),
-      h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Workspace'), wsSeg, h('div', { class: 'hint' }, 'Tab hides everything but the canvas. Press Tab or Esc to bring it back.'))
+      h('div', { class: 'psec' }, h('div', { class: 'sec-title' }, 'Workspace'), wsSeg, h('div', { class: 'hint' }, 'Tab hides everything but the canvas. Press Tab or Esc to bring it back.')),
+      h('div', { class: 'psec about' },
+        h('div', { class: 'about-row' }, h('b', {}, 'Gradient Lab'), h('span', { class: 'ver mono' }, 'v' + GL_VERSION)),
+        h('div', { class: 'hint' }, `Built ${GL_BUILT}.`, ' ', h('a', { href: 'https://github.com/mbeckerone-create/gradientlab/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener' }, 'What’s new')))
     ]);
     requestAnimationFrame(() => { placeThumb(themeSeg); placeThumb(wsSeg); });
   }
@@ -1514,7 +1545,7 @@ const GLAPP = (() => {
     }
     async function exportJson() {
       let user = []; try { user = await LIB.all(); } catch { }
-      const blob = new Blob([JSON.stringify({ app: 'gradient-lab', v: 4, presets: user.map(p => ({ name: p.name, state: p.state })) }, null, 1)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ app: 'gradient-lab', v: 4, appVersion: GL_VERSION, presets: user.map(p => ({ name: p.name, state: p.state })) }, null, 1)], { type: 'application/json' });
       GL_EXPORT.download(blob, 'gradient-lab-library.json'); toast(`Exported ${user.length} preset${user.length === 1 ? '' : 's'}.`);
     }
     async function refresh() {

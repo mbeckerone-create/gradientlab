@@ -294,6 +294,22 @@ input[type=range].rng.custom-track { --track: var(--ct); }
 .pop .psec { padding: 8px; gap: 8px; }
 .pop .psec + .psec { border-top: var(--b) solid var(--line); }
 .pop .btn, .pop .sel-ctl, .pop .txt { border-radius: var(--r-pop-in); }
+/* layer ⋯ menu: pop r 14 / border 1 / pad 6 → items 7 */
+.lmore { opacity: 0; }
+.layer:hover .lmore, .layer.sel .lmore, .lmore:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .lmore { opacity: 1; } }
+.pop.pop-menu { width: 180px; }
+.menu { display: flex; flex-direction: column; gap: 1px; }
+.menu-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-pop-in); background: transparent; color: var(--fg); text-align: left; font-size: 13px; }
+.menu-item:hover:not([disabled]), .menu-item:focus-visible { background: var(--hover); outline: none; }
+.menu-item[disabled] { color: var(--fg3); cursor: default; }
+.menu-item.danger { color: var(--danger); }
+.menu-item kbd { font-family: var(--mono); font-size: 11px; color: var(--fg3); }
+.menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
+.about-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.about-row b { font-weight: 600; }
+.ver { font-size: 11.5px; color: var(--fg2); padding: 1px 7px; border-radius: 999px; border: var(--b) solid var(--line); }
+.about a { color: var(--accent); }
 .swatches { display: flex; gap: 8px; align-items: center; }
 .swatches button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--line2) inset; }
 .swatches button[aria-pressed="true"] { border-color: var(--fg); }
