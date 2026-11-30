@@ -679,13 +679,77 @@ body.maker-on .app { visibility: hidden; }
 .wl-mesh-img { aspect-ratio: 16 / 9; border-radius: 5px; background: var(--s3) center / cover no-repeat; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; display: grid; place-items: center; font-size: 12px; color: var(--fg3); }
 .wl-mesh.blank .wl-mesh-img, .wl-mesh.more .wl-mesh-img { background: transparent; border: var(--b) dashed var(--line2); box-shadow: none; }
 .wl-mesh.more .wl-mesh-img { color: var(--accent); font-weight: 600; }
+
+/* v1.10 · layer list: room for eight rows, scrolls past that, so the panel never jumps */
+#layerList { height: calc(8 * 36px + 7 * 2px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; position: relative; }
+#layerList .empty { padding: 10px 6px; }
+.canvas-row .canvas-layer { margin-top: 2px; }
+/* transform gizmo fades when you click off the point; the numbered handles stay */
+.ov-gizmo { transition: opacity .22s var(--ease, ease); }
+#overlay.gz-off .ov-gizmo { opacity: 0; pointer-events: none; }
+
+/* v1.10 · keyframe timeline (docked under the canvas in Motion mode) */
+.timeline { flex-wrap: wrap; row-gap: 8px; }
+.tl-keys[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.kf-dock { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 10px; height: 232px; border-top: var(--b) solid var(--line); padding-top: 8px; outline: none; }
+.kf-lanes { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; user-select: none; }
+.kf-row { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; min-height: 30px; }
+.kf-row.sel .kf-track { background: color-mix(in oklch, var(--accent) 10%, var(--s2)); }
+.kf-headrow { min-height: 22px; position: sticky; top: 0; }
+.kf-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2px; }
+.kf-label { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 4px; height: 28px; border-radius: var(--r-ctl); cursor: pointer; min-width: 0; }
+.kf-label:hover { background: var(--hover); }
+.kf-label.sel { color: var(--accent); }
+.kf-label .lsw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px var(--line) inset; }
+.kf-label .lnum { font-size: 10.5px; color: var(--fg3); width: 14px; text-align: right; flex: none; }
+.kf-name { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kf-count { font-size: 10.5px; color: var(--fg3); }
+.kf-add { width: 24px; height: 24px; flex: none; }
+.kf-title { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--fg3); cursor: default; }
+.kf-title:hover { background: transparent; }
+.kf-ruler { position: relative; height: 22px; border-bottom: var(--b) solid var(--line); cursor: ew-resize; margin: 0 8px; }
+.kf-tick { position: absolute; bottom: 3px; transform: translateX(-50%); font: 10px/1 var(--mono, ui-monospace, monospace); color: var(--fg3); white-space: nowrap; }
+.kf-tick:first-child { transform: none; }
+.kf-tick:last-child:not(:first-child) { transform: translateX(-100%); }
+.kf-tick::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 1px; height: 4px; background: var(--line2); }
+.kf-track { position: relative; height: 26px; border-radius: 6px; background: var(--s2); margin: 0 8px; cursor: ew-resize; }
+.kf-track.empty { background: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in oklch, var(--fg3) 12%, transparent) 6px 7px); }
+.kf-key { position: absolute; top: 50%; width: 12px; height: 12px; padding: 0; border: 1.5px solid var(--s1); background: var(--fg2); transform: translate(-50%, -50%) rotate(45deg); border-radius: 2px; cursor: grab; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.kf-key:hover { background: var(--fg1, var(--fg)); }
+.kf-key.sel { background: var(--accent); width: 14px; height: 14px; }
+.kf-key.ease-hold { border-radius: 0; }
+.kf-key.ease-linear { border-radius: 0; transform: translate(-50%, -50%) rotate(45deg) scale(.85); }
+.kf-key.ease-spring, .kf-key.ease-bounce { border-radius: 50% 2px 50% 2px; }
+.kf-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 30%, transparent); }
+.kf-playhead::before { content: ""; position: absolute; top: 0; left: -4px; width: 10px; height: 8px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.kf-insp { min-height: 0; overflow-y: auto; border-left: var(--b) solid var(--line); padding: 0 2px 0 12px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
+.kf-insp-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.kf-insp .pt-sw { width: 12px; height: 12px; border-radius: 3px; }
+.kf-hint { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--fg3); }
+.kf-num { width: 100%; height: 28px; border-radius: var(--r-ctl); border: var(--b) solid var(--line2); background: var(--s2); color: inherit; padding: 0 8px; font-size: 12px; }
+.kf-curve { height: 64px; border-radius: 8px; background: var(--s2); }
+.kf-curve svg { width: 100%; height: 100%; display: block; }
+.kf-curve .kf-grid { stroke: var(--line2); stroke-width: 1; stroke-dasharray: 2 3; fill: none; vector-effect: non-scaling-stroke; }
+.kf-curve .kf-line { stroke: var(--accent); stroke-width: 2; fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.kf-insp .field label { display: flex; justify-content: space-between; }
+.kf-actions { display: flex; gap: 6px; align-items: center; }
+.kf-pt-row { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .kf-dock { grid-template-columns: minmax(0, 1fr); height: auto; max-height: 22dvh; overflow-y: auto; }
+  .kf-lanes { height: 128px; flex: none; }
+  .kf-insp { border-left: 0; border-top: var(--b) solid var(--line); padding: 8px 0 0; overflow: visible; }
+  .kf-row { grid-template-columns: 74px minmax(0, 1fr); }
+  .kf-name, .kf-count { display: none; }
+  .kf-title { visibility: hidden; }
+  .kf-track, .kf-ruler { margin: 0 6px; }
+}
 </style>
 </head>
 <body>
 <div id="app" class="app" data-mode="still" data-ws="studio">
   <header class="topbar">
     <button id="btnSide" class="btn ghost icon-btn" title="Show or hide layers" aria-label="Show or hide layers"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.9.1" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
+    <button id="btnHome" class="btn ghost home-btn" title="Main menu · Gradient Lab v1.10.0" aria-label="Main menu"><span class="logo"></span><span class="lbl">Main menu</span></button>
     <input id="docName" class="doc-name" value="Untitled" aria-label="Document name" spellcheck="false">
     <button id="btnSave" class="btn ghost" title="Save project (name it first)" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg><span class="lbl">Save</span></button>
     <button id="btnCanvas" class="chip-btn proj-btn" title="Canvas size, seed, shuffle and palette" aria-haspopup="dialog"><span>Project Settings</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -713,6 +777,7 @@ body.maker-on .app { visibility: hidden; }
           <button id="btnAddPt" class="btn ghost icon-btn sm" title="Add point" aria-label="Add point"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
         <ol id="layerList" class="layers"></ol>
+        <ol id="canvasRow" class="layers canvas-row" aria-label="Canvas"></ol>
       </div>
       <div id="leftDyn"></div>
     </div>
@@ -739,6 +804,8 @@ body.maker-on .app { visibility: hidden; }
     <input type="range" class="rng" id="scrub" min="0" max="1000" value="0" aria-label="Timeline">
     <span class="tl-time mono" id="tlTime">00:00 / 01:00</span>
     <span class="tl-meta mono hide-narrow" id="tlMeta">30 fps · loop</span>
+    <button class="btn sm ghost tl-keys" id="btnKeys" aria-pressed="false" title="Keyframe timeline"><svg class="i" viewBox="0 0 24 24"><path d="M12 4 20 12 12 20 4 12z"/></svg><span class="lbl">Keyframes</span></button>
+    <div class="kf-dock" id="kfDock" tabindex="-1" hidden></div>
   </footer>
 </div>
 <div class="welcome" id="welcome" role="dialog" aria-label="Welcome" hidden></div>
@@ -749,7 +816,7 @@ body.maker-on .app { visibility: hidden; }
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.min.js"></script>
 <script>
-const GL_VERSION = '1.9.1', GL_BUILT = '2026-11-29';
+const GL_VERSION = '1.10.0', GL_BUILT = '2026-11-29';
 </script>
 <script>
 /* ── Gradient Lab · colour + math helpers ─────────────────────────────── */
@@ -1470,7 +1537,7 @@ const GLAPP = (() => {
       harmony: { on: false, mode: 'analogous', base: .58, spread: .08, lock: true, mood: 'none' },
       colorMode: 'free',
       palette: { name: 'Dusk ember', source: 'Gradient Lab', angle: 135, anchors: DEFAULT_ANCHORS.map(a => Object.assign({}, a)), flow: 0, dark: true, offB: .22, interp: 'smooth' },
-      motion: { loop: 60, fps: 30, drift: .08, pulse: .06, sway: 4, hueSwing: 0, hueCycle: false, grainMove: true, grainFps: 24, floor: .02 }
+      motion: { loop: 60, fps: 30, speed: 1, drift: .08, pulse: .06, sway: 4, orbit: 0, wave: 0, breathe: 0, spin: 0, wander: 0, hueSwing: 0, hueCycle: false, grainMove: true, grainFps: 24, floor: .02, keyLoop: true, autoKey: true }
     };
   }
   function gridFor(n) { return Array.from({ length: n * n }, () => ({ dx: 0, dy: 0 })); }
@@ -1482,7 +1549,7 @@ const GLAPP = (() => {
       id: uid(), on: true, x: .5, y: .5, sx: .45, sy: .45, rot: 0,
       L: .7, C: .15, H: 250, fill: 0, L2: .6, C2: .16, H2: 30, gAngle: 0, gHard: 1,
       opacity: 1, falloff: 2, shape: 0, blend: 0, round: .35, sides: 5, star: 0, slot: 0,
-      custom: { closed: false, verts: [] }, mo: randMo(), pt: Math.random()
+      custom: { closed: false, verts: [] }, mo: randMo(), pt: Math.random(), keys: []
     }, o);
   }
   function hslToLch(hh, s, l) {
@@ -1523,7 +1590,7 @@ const GLAPP = (() => {
       angle: pl.angle === null ? null : num(pl.angle, -720, 720, 135), anchors: GL_PAL.norm(pl.anchors) || D.palette.anchors,
       flow: Math.round(num(pl.flow, 0, 4, 0)), dark: bool(pl.dark, true), offB: num(pl.offB, -1, 1, .22), interp: pl.interp === 'linear' ? 'linear' : 'smooth' };
     const m = d.motion || {};
-    o.motion = { loop: Math.round(num(m.loop, 2, 600, 60)), fps: [24, 25, 30, 50, 60].includes(+m.fps) ? +m.fps : 30, drift: num(m.drift, 0, .5, .08), pulse: num(m.pulse, 0, .5, .06), sway: num(m.sway, 0, 90, 4), hueSwing: num(m.hueSwing, 0, 180, 0), hueCycle: bool(m.hueCycle, false), grainMove: bool(m.grainMove, true), grainFps: [6, 12, 24, 30, 60].includes(+m.grainFps) ? +m.grainFps : 24, floor: num(m.floor, 0, .15, .02) };
+    o.motion = { loop: Math.round(num(m.loop, 2, 600, 60)), fps: [24, 25, 30, 50, 60].includes(+m.fps) ? +m.fps : 30, drift: num(m.drift, 0, .5, .08), pulse: num(m.pulse, 0, .5, .06), sway: num(m.sway, 0, 90, 4), speed: [1, 2, 3, 4].includes(+m.speed) ? +m.speed : 1, orbit: Math.round(num(m.orbit, -3, 3, 0)), wave: num(m.wave, 0, .3, 0), breathe: num(m.breathe, 0, .4, 0), spin: Math.round(num(m.spin, -4, 4, 0)), wander: num(m.wander, 0, .3, 0), keyLoop: bool(m.keyLoop, true), autoKey: bool(m.autoKey, true), hueSwing: num(m.hueSwing, 0, 180, 0), hueCycle: bool(m.hueCycle, false), grainMove: bool(m.grainMove, true), grainFps: [6, 12, 24, 30, 60].includes(+m.grainFps) ? +m.grainFps : 24, floor: num(m.floor, 0, .15, .02) };
     o.points = (Array.isArray(d.points) ? d.points : []).slice(0, 16).map((p, i) => normPoint(p, i, num));
     return o;
   }
@@ -1550,6 +1617,10 @@ const GLAPP = (() => {
     q.custom = { closed: !!cs.closed && vv.length >= 3, verts: vv };
     const mo = p.mo || {};
     q.pt = num(p.pt, 0, 1, (i * .37) % 1);
+    q.keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 200).filter(k => k && isFinite(+k.t)).map(k => ({
+      t: num(k.t, 0, 600, 0), x: num(k.x, -1, 2, q.x), y: num(k.y, -1, 2, q.y), sx: num(k.sx, .005, 4, q.sx), sy: num(k.sy, .005, 4, q.sy),
+      rot: num(k.rot, -100, 100, q.rot), opacity: num(k.opacity, 0, 1, q.opacity),
+      ease: KEY_EASES.some(e => e[0] === k.ease) ? k.ease : 'smooth', pad: num(k.pad, 0, 1, .5), damp: num(k.damp, 0, 1, .5) })).sort((a, b) => a.t - b.t);
     q.mo = mo.a != null ?{ a: num(mo.a, -100, 100, 0), b: num(mo.b, -100, 100, 0), c: num(mo.c, -100, 100, 0), kx: mo.kx === 2 ? 2 : 1, ky: mo.ky === 2 ? 2 : 1, amt: num(mo.amt, 0, 3, 1) } : randMo();
     return q;
   }
@@ -1749,11 +1820,63 @@ const GLAPP = (() => {
     }
     return Math.max(.05, m);
   }
+  /* ── Keyframes ──
+     Each point can carry keys: { t (seconds), x, y, sx, sy, rot, opacity, ease, pad, damp }.
+     A key's ease shapes the move from it to the next key. Pad is the keyframe padding (how long
+     it eases in and out), damp is how quickly Spring settles. Movement still plays on top. */
+  const KEY_PROPS = ['x', 'y', 'sx', 'sy', 'rot', 'opacity'];
+  const KEY_EASES = [['smooth', 'Smooth'], ['linear', 'Linear'], ['in', 'Ease in'], ['out', 'Ease out'], ['spring', 'Spring'], ['bounce', 'Bounce'], ['hold', 'Hold']];
+  function bezier1(x1, y1, x2, y2, u) {
+    // cubic-bezier(x1,y1,x2,y2) like CSS: solve x(s)=u, return y(s)
+    const bx = s => 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s;
+    const by = s => 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s;
+    let lo = 0, hi = 1, s = u;
+    for (let i = 0; i < 24; i++) { const x = bx(s); if (Math.abs(x - u) < 1e-5) break; if (x < u) lo = s; else hi = s; s = (lo + hi) / 2; }
+    return by(s);
+  }
+  function easeKey(k, u) {
+    u = clamp(u, 0, 1); const p = .05 + .9 * (k.pad == null ? .5 : k.pad);
+    switch (k.ease) {
+      case 'linear': return u;
+      case 'hold': return u >= 1 ? 1 : 0;
+      case 'in': return bezier1(p, 0, 1, 1, u);
+      case 'out': return bezier1(0, 0, 1 - p, 1, u);
+      case 'spring': {
+        const dmp = k.damp == null ? .5 : k.damp, rate = 3 + dmp * 9, f = x => 1 - Math.exp(-rate * x) * Math.cos(TAU * (1.6 - dmp * .8) * x);
+        return f(u) + (1 - f(1)) * u * u * u;
+      }
+      case 'bounce': {
+        const n = 7.5625, d1 = 2.75; let x = u;
+        if (x < 1 / d1) return n * x * x;
+        if (x < 2 / d1) return n * (x -= 1.5 / d1) * x + .75;
+        if (x < 2.5 / d1) return n * (x -= 2.25 / d1) * x + .9375;
+        return n * (x -= 2.625 / d1) * x + .984375;
+      }
+      default: return bezier1(p, 0, 1 - p, 1, u);
+    }
+  }
+  // the keyed pose of a point at time t (null when it has no keys)
+  function sampleKeys(p, t, m) {
+    const ks = p.keys; if (!ks || !ks.length) return null;
+    const pose = (a, b, u) => { const o = {}; KEY_PROPS.forEach(k => o[k] = a[k] + (b[k] - a[k]) * u); return o; };
+    if (ks.length === 1) return pose(ks[0], ks[0], 0);
+    const L = m.loop, first = ks[0], last = ks[ks.length - 1];
+    if (t >= first.t && t <= last.t) {
+      let i = 0; while (i < ks.length - 2 && t > ks[i + 1].t) i++;
+      const a = ks[i], b = ks[i + 1], span = b.t - a.t;
+      return pose(a, b, span > 1e-6 ? easeKey(a, (t - a.t) / span) : 1);
+    }
+    if (!m.keyLoop) return pose(t < first.t ? first : last, first, 0);
+    // wrap from the last key round to the first, across the end of the clip, so the loop is seamless
+    const span = L - last.t + first.t, el = t > last.t ? t - last.t : L - last.t + t;
+    return pose(last, first, span > 1e-6 ? easeKey(last, el / span) : 1);
+  }
   function frameFor(d, t = 0, opts = {}) {
-    const mo = !!opts.motion, m = d.motion, phi = TAU * t / m.loop, aspect = d.w / d.h;
+    const mo = !!opts.motion, m = d.motion, phi = TAU * t / m.loop * (m.speed || 1), aspect = d.w / d.h, turn = t / m.loop;
     const flow = mo && d.colorMode === 'palette' && d.palette.flow > 0 ? d.palette.flow : 0;
     const points = d.points.map(p => {
-      let { x, y, sx, sy, rot, H, H2, L, C, L2, C2 } = p;
+      let { x, y, sx, sy, rot, H, H2, L, C, L2, C2 } = p, opacity = p.opacity;
+      if (mo && p.keys && p.keys.length) ({ x, y, sx, sy, rot, opacity } = sampleKeys(p, t, m));
       if (flow) {
         // colour flow: the point's palette position bounces along the strip; whole passes per loop keep it seamless
         const pos = p.pt + 2 * flow * t / m.loop;
@@ -1765,13 +1888,18 @@ const GLAPP = (() => {
         x += k * Math.cos(q.kx * phi + q.a) / aspect; y += k * Math.sin(q.ky * phi + q.b);
         sx *= 1 + m.pulse * Math.sin(phi + q.c); sy *= 1 + m.pulse * Math.sin(phi + q.c + .9);
         rot += m.sway * Math.PI / 180 * Math.sin(phi + q.a * .7);
+        if (m.wander) { x += m.wander * q.amt * (.6 * Math.sin(2 * phi + q.b) + .4 * Math.sin(3 * phi + q.c)) / aspect; y += m.wander * q.amt * (.6 * Math.cos(2 * phi + q.a) + .4 * Math.sin(3 * phi + q.b * .5)); }
+        if (m.wave) y += m.wave * Math.sin(phi - TAU * x);                       // a wave travelling across the canvas
+        if (m.breathe) { const b = 1 + m.breathe * Math.sin(phi); sx *= b; sy *= b; }  // every point grows and shrinks together
+        if (m.orbit) { const a = TAU * m.orbit * turn, dx = (x - .5) * aspect, dy = y - .5; x = .5 + (dx * Math.cos(a) - dy * Math.sin(a)) / aspect; y = .5 + dx * Math.sin(a) + dy * Math.cos(a); rot += a; }
+        if (m.spin) rot += TAU * m.spin * turn;
         const hs = m.hueSwing * Math.sin(phi + q.c) + (m.hueCycle ? 360 * t / m.loop : 0);
         H += hs; H2 += hs;
       }
       const drawing = ui.drawing && ui.drawing.id === p.id;
       const useCustom = p.shape === 4 && p.custom.verts.length >= 3 && (p.custom.closed || drawing);
       return {
-        x, y, sx, sy, rot, falloff: p.falloff, opacity: p.opacity, on: p.on,
+        x, y, sx, sy, rot, falloff: p.falloff, opacity, on: p.on,
         shape: p.shape === 4 && !useCustom ? 0 : p.shape, blend: p.blend, round: p.round, sides: p.sides, star: p.star,
         fill: p.fill, gAngle: p.gAngle, gHard: p.gHard,
         labA: M.lchToLabMapped(L, C, M.wrapHue(H)), labB: M.lchToLabMapped(L2, C2, M.wrapHue(H2)),
@@ -1830,7 +1958,7 @@ const GLAPP = (() => {
   function afterLoad() {
     if (!selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
     ui.drawing = null; $('#modebar').hidden = true;
-    clampTime(); refreshAll();
+    clampTime(); applyPose(); refreshAll(); if (ui.kfOpen) renderKeyDock();
   }
 
   /* ── Toasts ── */
@@ -1965,7 +2093,9 @@ const GLAPP = (() => {
       const c = fromLocal(p, 0, 0); s += `<circle cx="${c[0]}" cy="${c[1]}" r="3" fill="#fff" opacity=".6"/>`;
       overlay.innerHTML = s; return;
     }
+    overlay.classList.toggle('gz-off', !!ui.gizmoOff);
     if (p && p.on) {
+      s += '<g class="ov-gizmo">';
       if (p.shape === 2) {
         const L = (bw + bh) * 2, a1 = fromLocal(p, -L / (p.sx * bh), -1), b1 = fromLocal(p, L / (p.sx * bh), -1), a2 = fromLocal(p, -L / (p.sx * bh), 1), b2 = fromLocal(p, L / (p.sx * bh), 1);
         s += `<path class="ov-outline" d="M${a1}L${b1}M${a2}L${b2}"/>`;
@@ -1982,7 +2112,8 @@ const GLAPP = (() => {
       if (p.shape === 4 && p.custom.closed) p.custom.verts.forEach((v, k) => { const q = fromLocal(p, v[0], v[1]); s += `<circle class="ov-vert" data-h="vert" data-k="${k}" cx="${q[0]}" cy="${q[1]}" r="5"/>`; });
       // grips
       const kf = 1 - Math.pow(.5, 1 / p.falloff);
-      const grips = [['w', fromLocal(p, 1, 0)], ['h', fromLocal(p, 0, -1)], ['u', fromLocal(p, .7071, .7071)], ['f', fromLocal(p, -kf, 0)]];
+      // width grips on the left and right, height grips on the top and bottom
+      const grips = [['w', fromLocal(p, 1, 0)], ['w2', fromLocal(p, -1, 0)], ['h', fromLocal(p, 0, -1)], ['h2', fromLocal(p, 0, 1)], ['u', fromLocal(p, .7071, .7071)], ['f', fromLocal(p, -kf * .999, 0)]];
       const top = fromLocal(p, 0, -1), c0 = fromLocal(p, 0, 0), len = Math.hypot(top[0] - c0[0], top[1] - c0[1]) || 1;
       const rp = [top[0] + (top[0] - c0[0]) / len * 26, top[1] + (top[1] - c0[1]) / len * 26];
       s += `<line class="ov-axis" x1="${cl(top[0], bw)}" y1="${cl(top[1], bh)}" x2="${cl(rp[0], bw)}" y2="${cl(rp[1], bh)}"/>`;
@@ -1990,8 +2121,9 @@ const GLAPP = (() => {
       for (const [g, q] of grips) {
         const x = cl(q[0], bw), y = cl(q[1], bh);
         const cls = g === 'r' ? 'ov-grip rot' : g === 'f' ? 'ov-grip fall' : 'ov-grip';
-        s += `<g data-h="grip" data-g="${g}"><title>${{ w: 'Width', h: 'Height', u: 'Scale', r: 'Rotate', f: 'Falloff' }[g]}</title><circle class="${cls}" cx="${x}" cy="${y}" r="7"/>${g === 'f' ? '' : `<text class="ov-glabel" x="${x}" y="${y}">${g}</text>`}</g>`;
+        s += `<g data-h="grip" data-g="${g}"><title>${{ w: 'Width', w2: 'Width', h: 'Height', h2: 'Height', u: 'Scale', r: 'Rotate', f: 'Falloff' }[g]}</title><circle class="${cls}" cx="${x}" cy="${y}" r="7"/>${g === 'f' ? '' : `<text class="ov-glabel" x="${x}" y="${y}">${g[0]}</text>`}</g>`;
       }
+      s += '</g>';
     }
     doc.points.forEach((q, i) => {
       const x = cl(q.x * bw, bw), y = cl(q.y * bh, bh);
@@ -2013,7 +2145,7 @@ const GLAPP = (() => {
     if (hEl && e.button === 0) {
       const type = hEl.dataset.h;
       if (type === 'pt') {
-        const id = hEl.dataset.id; const changed = ui.sel !== id; ui.sel = id;
+        const id = hEl.dataset.id; const changed = ui.sel !== id; ui.sel = id; ui.gizmoOff = false;
         const p = selPt(); drag = { type, ox: X - p.x * ui.bw, oy: Y - p.y * ui.bh };
         if (changed) { renderLayers(); buildInspector(); }
         drawOverlay();
@@ -2039,7 +2171,9 @@ const GLAPP = (() => {
         const c = [p.x * ui.bw, p.y * ui.bh], dx = X - c[0], dy = Y - c[1], co = Math.cos(p.rot), si = Math.sin(p.rot);
         const ax = co * dx + si * dy, ay = -si * dx + co * dy;
         if (drag.g === 'w') p.sx = Math.max(.005, ax / ui.bh);
+        else if (drag.g === 'w2') p.sx = Math.max(.005, -ax / ui.bh);
         else if (drag.g === 'h') p.sy = Math.max(.005, -ay / ui.bh);
+        else if (drag.g === 'h2') p.sy = Math.max(.005, ay / ui.bh);
         else if (drag.g === 'u') { const k = Math.hypot(dx, dy) / drag.d0; p.sx = Math.max(.005, drag.sx0 * k); p.sy = Math.max(.005, drag.sy0 * k); }
         else if (drag.g === 'r') { p.rot = Math.atan2(dy, dx) + Math.PI / 2; if (e.shiftKey) p.rot = Math.round(p.rot / (Math.PI / 12)) * (Math.PI / 12); }
         else if (drag.g === 'f') { const r = clamp(-ax / (p.sx * ui.bh), .02, .98); p.falloff = clamp(Math.log(.5) / Math.log(1 - r), .2, 8); }
@@ -2049,6 +2183,7 @@ const GLAPP = (() => {
       case 'gpt': { const N = doc.warp.gridLines, i = drag.k % N, j = Math.floor(drag.k / N), g = doc.warp.gridPoints[drag.k]; g.dx = clamp(X / ui.bw - i / (N - 1), -.5, .5); g.dy = clamp(Y / ui.bh - j / (N - 1), -.5, .5); break; }
       case 'pin': { const pn = doc.warp.pins[drag.k]; pn.dx = clamp(X / ui.bw - pn.ox, -1, 1); pn.dy = clamp(Y / ui.bh - pn.oy, -1, 1); break; }
     }
+    if (drag.type === 'pt' || drag.type === 'grip') autoKey(p);
     drawOverlay(); requestRender(); syncInspector(); svgPreviewSoon();
   });
   function endDrag(e) {
@@ -2056,6 +2191,7 @@ const GLAPP = (() => {
     const d = drag; drag = null; stage.classList.remove('panning');
     if (d.type === 'pan') {
       if (d.moved) return;
+      if (!ui.drawing && !doc.warp.on && !ui.gizmoOff && selPt()) { ui.gizmoOff = true; overlay.classList.add('gz-off'); }
       if (!inBoard(d.X, d.Y)) return;
       if (ui.drawing) { addVertex(d.X, d.Y); return; }
       if (doc.warp.on && doc.warp.mode === 'pins') {
@@ -2097,7 +2233,7 @@ const GLAPP = (() => {
     const s = selPt();
     const H = s ? M.wrapHue(s.H + 65) : Math.random() * 360;
     const p = makePoint({ x: x == null ? .15 + Math.random() * .7 : x, y: y == null ? .15 + Math.random() * .7 : y, sx: .3, sy: .3, H, H2: M.wrapHue(H + 60), L: s ? s.L : .7, C: s ? s.C : .15, slot: doc.points.length });
-    doc.points.push(p); ui.sel = p.id;
+    doc.points.push(p); ui.sel = p.id; ui.gizmoOff = false;
     applyColour(doc);
     changed(true); commit();
   }
@@ -2105,7 +2241,7 @@ const GLAPP = (() => {
     const s = selPt(); if (!s) return;
     if (doc.points.length >= 16) { toast('16 points is the limit.'); return; }
     const p = JSON.parse(JSON.stringify(s)); p.id = uid(); p.x += .04; p.y += .04; p.slot = doc.points.length; p.mo = randMo();
-    doc.points.splice(doc.points.indexOf(s) + 1, 0, p); ui.sel = p.id; changed(true); commit();
+    doc.points.splice(doc.points.indexOf(s) + 1, 0, p); ui.sel = p.id; ui.gizmoOff = false; changed(true); commit();
   }
   function deletePoint() {
     const s = selPt(); if (!s) return;
@@ -2150,6 +2286,7 @@ const GLAPP = (() => {
   /* ── Change plumbing ── */
   let live = [];
   function changed(structural) {
+    autoKey(selPt());
     requestRender(); drawOverlay(); svgPreviewSoon();
     if (structural) { renderLayers(); buildInspector(); } else { renderLayers(); syncInspector(); }
     if (makerOpen) { if (structural) renderMakerPage(); else makerLive.forEach(f => f()); }
@@ -2363,16 +2500,19 @@ const GLAPP = (() => {
   }
   function setPointCount(n) {
     n = clamp(Math.round(n), 1, 16);
-    if (n === doc.points.length) return;
-    if (ui.lastArrange && ui.arrangeSig === posSig()) { arrangePoints(ui.lastArrange, n, true); return; }
+    const was = doc.points.length;
+    if (n === was) return;
+    // growing always selects the newest point, which is the bottom layer
+    const pickNewest = () => { if (n > was && doc.points.length) { ui.sel = doc.points[doc.points.length - 1].id; renderLayers(); drawOverlay(); } };
+    if (ui.lastArrange && ui.arrangeSig === posSig()) { arrangePoints(ui.lastArrange, n, true); pickNewest(); return; }
     while (doc.points.length > n) doc.points.pop();
     while (doc.points.length < n) {
       const last = doc.points[doc.points.length - 1], H = last ? M.wrapHue(last.H + 65) : Math.random() * 360;
       doc.points.push(makePoint({ x: .15 + Math.random() * .7, y: .15 + Math.random() * .7, sx: .35, sy: .35, H, H2: M.wrapHue(H + 60), L: last ? last.L : .7, C: last ? last.C : .15, slot: doc.points.length }));
     }
     applyColour(doc);
-    if (!selPt()) ui.sel = doc.points[0] ? doc.points[0].id : null;
-    renderLayers(); drawOverlay(); requestRender(); svgPreviewSoon();
+    if (!selPt()) ui.sel = doc.points.length ? doc.points[doc.points.length - 1].id : null;   // removed the selected one: pick the new bottom layer
+    renderLayers(); drawOverlay(); requestRender(); svgPreviewSoon(); pickNewest();
   }
 
   /* ── Colour tab ── */
@@ -2401,7 +2541,7 @@ const GLAPP = (() => {
     wheel: 'Pick a colour rule and a mood, like Adobe Color. The points follow the wheel.',
     palette: 'Points take their colours from a smooth palette strip. Browse 576 presets, import from Grabient, or make your own in the Palette Maker.'
   };
-  function selectPoint(id) { ui.sel = id; renderLayers(); buildInspector(); drawOverlay(); }
+  function selectPoint(id) { ui.sel = id; ui.gizmoOff = false; renderLayers(); buildInspector(); drawOverlay(); }
   function pointPicker() {
     const p = selPt(), n = doc.points.length, i = p ? doc.points.indexOf(p) : -1;
     const go = d => { if (!n) return; const j = (((i < 0 ? 0 : i + d) % n) + n) % n; selectPoint(doc.points[j].id); };
@@ -2978,14 +3118,27 @@ const GLAPP = (() => {
     LED_SIZES.forEach(([n, w, hh]) => sizeGrid.append(h('button', { class: 'btn sm' + (doc.w === w && doc.h === hh ? ' primary' : ''), onclick: () => setCanvasSize(w, hh) }, `${n} · ${w}×${hh}`)));
     sizeGrid.append(h('button', { class: 'btn sm', onclick: e => openCanvasPop(e.currentTarget) }, 'Custom size…'));
     return [
-      csec('Loop', 'mo:loop',
-        slider({ label: 'Loop length', min: 5, max: 300, step: 1, fmt: mmss, get: () => m.loop, set: v => { m.loop = v; clampTime(); updateTimeline(); } }),
+      csec('Clip', 'mo:loop',
+        slider({ label: 'Clip length', min: 5, max: 300, step: 1, fmt: mmss, get: () => m.loop, set: v => { const old = m.loop; m.loop = v; doc.points.forEach(q => { q.keys.forEach(k => k.t = Math.min(k.t, v - 1 / m.fps)); q.keys = q.keys.filter((k, j, a) => !j || Math.abs(k.t - a[j - 1].t) > .5 / m.fps); }); clampTime(); updateTimeline(); if (old !== v && ui.kfOpen) renderKeyDock(); } }),
         select({ label: 'Frame rate', options: [24, 25, 30, 50, 60].map(f => [f, f + ' fps']), get: () => m.fps, set: v => { m.fps = +v; updateTimeline(); }, struct: false }),
-        TIP('Every movement completes a whole number of cycles per loop, so the last frame flows straight back into the first.')),
+        TIP('Clip length is how long the video runs. Every movement completes whole cycles in that time, so the last frame flows straight back into the first.')),
+      csec('Keyframes', 'mo:keys',
+        h('button', { class: 'btn' + (ui.kfOpen ? ' primary' : ''), onclick: () => { openKeys(); buildInspector(); } }, ui.kfOpen ? 'Hide keyframe timeline' : 'Open keyframe timeline'),
+        p ? h('div', { class: 'kf-pt-row' },
+          h('button', { class: 'btn sm', onclick: () => { if (!ui.kfOpen) openKeys(true); addKeyNow(p); buildInspector(); } }, '◆ Key point ' + (doc.points.indexOf(p) + 1) + ' here'),
+          p.keys.length ? h('button', { class: 'btn sm ghost', onclick: () => { p.keys = []; if (ui.kfSel && ui.kfSel.id === p.id) ui.kfSel = null; changed(true); renderKeyDock(); commit(); toast('Keyframes cleared for this point.'); } }, `Clear ${p.keys.length}`) : null) : null,
+        TIP('Set keyframes to move points by hand: position, size, rotation and opacity. Each keyframe has its own easing (smooth, spring, bounce and more) and padding. Movement below still plays on top; set it to zero for pure keyframed motion.')),
       csec('Movement', 'mo:move',
+        select({ label: 'Speed', options: [[1, '1 cycle per clip'], [2, '2 cycles per clip'], [3, '3 cycles per clip'], [4, '4 cycles per clip']], get: () => m.speed, set: v => m.speed = +v, struct: false }),
         slider({ label: 'Drift', min: 0, max: .3, step: .002, get: () => m.drift, set: v => m.drift = v }),
+        slider({ label: 'Wander', min: 0, max: .2, step: .002, get: () => m.wander, set: v => m.wander = v }),
         slider({ label: 'Pulse', min: 0, max: .3, step: .002, fmt: v => '±' + Math.round(v * 100) + '%', get: () => m.pulse, set: v => m.pulse = v }),
+        slider({ label: 'Breathe', min: 0, max: .3, step: .002, fmt: v => '±' + Math.round(v * 100) + '%', get: () => m.breathe, set: v => m.breathe = v }),
         slider({ label: 'Sway', min: 0, max: 45, step: .5, fmt: v => '±' + v.toFixed(1) + '°', get: () => m.sway, set: v => m.sway = v }),
+        slider({ label: 'Wave', min: 0, max: .2, step: .002, get: () => m.wave, set: v => m.wave = v }),
+        select({ label: 'Orbit', options: [[0, 'Off'], [1, '1 turn clockwise'], [2, '2 turns clockwise'], [-1, '1 turn anticlockwise'], [-2, '2 turns anticlockwise']], get: () => m.orbit, set: v => m.orbit = +v, struct: false }),
+        select({ label: 'Spin', options: [[0, 'Off'], [1, '1 turn clockwise'], [2, '2 turns clockwise'], [-1, '1 turn anticlockwise'], [-2, '2 turns anticlockwise']], get: () => m.spin, set: v => m.spin = +v, struct: false }),
+        TIP('Drift moves each point on its own path. Wander is a looser, more organic drift. Pulse sizes points up and down on their own; Breathe sizes them all together. Sway rocks each point. Wave sends a ripple across the canvas. Orbit turns the whole layout around the centre, and Spin turns each point in place.'),
         slider({ label: 'Hue swing', min: 0, max: 90, step: 1, fmt: v => '±' + Math.round(v) + '°', get: () => m.hueSwing, set: v => m.hueSwing = v }),
         toggle({ label: 'Full hue cycle (one turn per loop)', get: () => m.hueCycle, set: v => m.hueCycle = v }),
         doc.colorMode === 'palette'
@@ -3021,7 +3174,7 @@ const GLAPP = (() => {
   /* ── Layers ── */
   let dragLayer = null;
   function renderLayers() {
-    const ol = $('#layerList'); ol.innerHTML = '';
+    const ol = $('#layerList'), keepTop = ol.scrollTop; ol.innerHTML = '';
     if (!doc.points.length) ol.append(h('li', { class: 'empty' }, 'No points yet. Double-click the canvas or press + to add one.'));
     doc.points.forEach((p, i) => {
       const a = M.cssLch(p.L, p.C, p.H), b = M.cssLch(p.L2, p.C2, p.H2);
@@ -3033,7 +3186,7 @@ const GLAPP = (() => {
       const li = h('li', { class: 'layer' + (p.id === ui.sel ? ' sel' : '') + (p.on ? '' : ' off'), draggable: 'true' },
         h('span', { class: 'lnum mono' }, i + 1), h('span', { class: 'lsw', style: `background:${sw}` }),
         h('span', { class: 'lname' }, SHAPES[p.shape], p.blend ? h('small', {}, BLENDS[p.blend]) : null), eye, more);
-      li.addEventListener('click', () => { ui.sel = p.id; renderLayers(); buildInspector(); drawOverlay(); });
+      li.addEventListener('click', () => { ui.sel = p.id; ui.gizmoOff = false; renderLayers(); buildInspector(); drawOverlay(); });
       li.addEventListener('dragstart', e => { dragLayer = i; e.dataTransfer.effectAllowed = 'move'; });
       li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('drop-before'); });
       li.addEventListener('dragleave', () => li.classList.remove('drop-before'));
@@ -3055,7 +3208,12 @@ const GLAPP = (() => {
       h('span', { class: 'lnum mono', title: 'Background' }, 'BG'),
       h('span', { class: 'lsw' + (doc.transparent ? ' checker' : ''), style: doc.transparent ? '' : `background:${doc.bg}`, title: 'Backdrop colour' }, pick),
       h('span', { class: 'lname' }, 'Canvas'), cvEye);
-    ol.append(cv);
+    const cvRow = $('#canvasRow'); cvRow.innerHTML = ''; cvRow.append(cv);
+    // the list holds eight rows and scrolls past that; keep the scroll and show the selected row
+    ol.scrollTop = keepTop;
+    const selLi = ol.querySelector('.layer.sel');
+    if (selLi) { const top = selLi.offsetTop, bot = top + selLi.offsetHeight; if (top < ol.scrollTop) ol.scrollTop = top; else if (bot > ol.scrollTop + ol.clientHeight) ol.scrollTop = bot - ol.clientHeight; }
+    if (ui.kfOpen && ui.mode === 'motion' && !kfDragging) renderKeyDock();
     const hb = $('#harmBadge');
     hb.hidden = doc.colorMode === 'free';
     hb.textContent = doc.colorMode === 'wheel' ? HARM[doc.harmony.mode].name : 'Palette';
@@ -3076,7 +3234,7 @@ const GLAPP = (() => {
   $('#btnAddPt').onclick = () => addPoint();
   // ⋯ menu on each layer row
   function openLayerMenu(_, p) {
-    ui.sel = p.id; renderLayers(); buildInspector(); drawOverlay();
+    ui.sel = p.id; ui.gizmoOff = false; renderLayers(); buildInspector(); drawOverlay();
     const i = doc.points.indexOf(p), n = doc.points.length;
     // the list was just redrawn, so anchor to the fresh ⋯ button for this row
     const anchor = $('#layerList').children[i].querySelector('.lmore');
@@ -3118,6 +3276,7 @@ const GLAPP = (() => {
     ui.mode = m; $('#app').dataset.mode = m; savePrefs();
     if (m !== 'motion') setPlaying(false);
     $('#timeline').hidden = m !== 'motion';
+    if (m === 'motion' && ui.kfOpen) renderKeyDock();
     document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     placeThumb($('#modeSeg'));
     buildTabs(); buildInspector(); updateTimeline(); svgPreviewSoon(true);
@@ -3164,6 +3323,7 @@ const GLAPP = (() => {
     $('#scrub').style.setProperty('--p', (ui.time / m.loop * 100) + '%');
     $('#tlTime').textContent = `${mmss(ui.time)} / ${mmss(m.loop)}`;
     $('#tlMeta').textContent = `${m.fps} fps · ${doc.w}×${doc.h} · seamless loop`;
+    updateKeyHead(); syncKeyInspector();
   }
   let lastT = 0;
   function setPlaying(on) {
@@ -3171,6 +3331,7 @@ const GLAPP = (() => {
     ui.playing = on;
     const b = $('#btnPlay'); b.setAttribute('aria-label', on ? 'Pause' : 'Play');
     b.querySelector('.ic-play').classList.toggle('ic-out', on); b.querySelector('.ic-pause').classList.toggle('ic-out', !on);
+    if (!on) applyPose();
     drawOverlay();
     if (on) { lastT = performance.now(); requestAnimationFrame(tick); }
   }
@@ -3180,7 +3341,207 @@ const GLAPP = (() => {
     renderNow(); updateTimeline(); requestAnimationFrame(tick);
   }
   $('#btnPlay').onclick = () => setPlaying(!ui.playing);
-  $('#scrub').addEventListener('input', e => { ui.time = (+e.target.value / 1000) * doc.motion.loop; if (ui.time >= doc.motion.loop) ui.time = 0; updateTimeline(); requestRender(); });
+  $('#scrub').addEventListener('input', e => setTime((+e.target.value / 1000) * doc.motion.loop));
+
+  /* ── Keyframe editing ── */
+  // keyed points show their pose at the playhead, so dragging them edits that moment
+  function applyPose() {
+    doc.points.forEach(p => { const k = sampleKeys(p, ui.time, doc.motion); if (k) Object.assign(p, k); });
+  }
+  function setTime(t) {
+    const L = doc.motion.loop; ui.time = ((t % L) + L) % L;
+    applyPose(); updateTimeline(); requestRender(); drawOverlay(); syncInspector();
+  }
+  const frameSnap = t => { const f = doc.motion.fps; return clamp(Math.round(t * f) / f, 0, doc.motion.loop - 1 / f); };
+  function keyAt(p, t) { const half = .5 / doc.motion.fps; return p.keys.find(k => Math.abs(k.t - t) < half); }
+  function setKey(p, t) {
+    t = frameSnap(t);
+    let k = keyAt(p, t);
+    if (!k) {
+      const prev = p.keys.filter(q => q.t < t).pop();
+      k = { t, ease: prev ? prev.ease : 'smooth', pad: prev ? prev.pad : .5, damp: prev ? prev.damp : .5 };
+      p.keys.push(k); p.keys.sort((a, b) => a.t - b.t);
+    }
+    KEY_PROPS.forEach(n => k[n] = p[n]);
+    return k;
+  }
+  // with auto-key on, moving a keyed point on the canvas (or in Transform) sets a keyframe at the playhead
+  function autoKey(p) {
+    if (!p || ui.playing || !p.keys || !p.keys.length) return;
+    const cur = sampleKeys(p, ui.time, doc.motion);
+    if (KEY_PROPS.every(n => Math.abs(cur[n] - p[n]) < 1e-6)) return;
+    if (ui.mode !== 'motion') {
+      // outside Motion, moving a keyed point moves its whole animation with it
+      p.keys.forEach(k => {
+        k.x += p.x - cur.x; k.y += p.y - cur.y; k.rot += p.rot - cur.rot;
+        k.sx = clamp(k.sx * p.sx / cur.sx, .005, 4); k.sy = clamp(k.sy * p.sy / cur.sy, .005, 4);
+        k.opacity = clamp(k.opacity + p.opacity - cur.opacity, 0, 1);
+      });
+      return;
+    }
+    if (!doc.motion.autoKey) return;
+    const k = setKey(p, ui.time); ui.kfSel = { id: p.id, key: k };
+    if (ui.kfOpen) renderKeyDock();
+  }
+  function addKeyNow(p) {
+    if (!p) return;
+    const k = setKey(p, ui.time); ui.kfSel = { id: p.id, key: k };
+    renderKeyDock(); buildInspectorIfStructural(); commit();
+    if (p.keys.length === 1) toast(`Keyframe set for point ${doc.points.indexOf(p) + 1}. Move the playhead, then move the point to set the next one.`);
+  }
+  function deleteKey(p, k) {
+    p.keys = p.keys.filter(q => q !== k);
+    if (ui.kfSel && ui.kfSel.key === k) ui.kfSel = null;
+    applyPose(); changed(); renderKeyDock(); commit();
+  }
+  function openKeys(on) {
+    ui.kfOpen = on == null ? !ui.kfOpen : on;
+    $('#kfDock').hidden = !ui.kfOpen; $('#btnKeys').setAttribute('aria-pressed', String(!!ui.kfOpen));
+    if (ui.kfOpen) renderKeyDock();
+    requestAnimationFrame(layoutBoard);
+  }
+  $('#btnKeys').onclick = () => openKeys();
+
+  function renderKeyDock() {
+    const dock = $('#kfDock'); if (!ui.kfOpen || !dock) return;
+    const m = doc.motion, L = m.loop;
+    if (ui.kfSel && !(doc.points.some(p => p.id === ui.kfSel.id && p.keys.includes(ui.kfSel.key)))) ui.kfSel = null;
+    const keepScroll = dock.querySelector('.kf-rows') ? dock.querySelector('.kf-rows').scrollTop : 0;
+    dock.innerHTML = '';
+    // tick spacing: at least ~38px between labels at the current track width
+    const narrow = innerWidth <= 900, trackPx = Math.max(120, narrow ? innerWidth - 130 : innerWidth - (prefs.ws === 'immersive' ? 0 : 236) - 304 - 168 - 248 - 70);
+    const step = [1, 2, 5, 10, 15, 30, 60, 120].find(st => L / st <= trackPx / 38) || 120;
+    const ruler = h('div', { class: 'kf-ruler' });
+    for (let t = 0; t <= L + 1e-6; t += step) ruler.append(h('span', { class: 'kf-tick', style: `left:${t / L * 100}%` }, t < 60 ? `${t}s` : mmss(t)));
+    const rows = h('div', { class: 'kf-rows' });
+    const head = h('div', { class: 'kf-row kf-headrow' }, h('div', { class: 'kf-label kf-title' }, 'Points'), ruler);
+    doc.points.forEach((p, i) => {
+      const track = h('div', { class: 'kf-track' + (p.keys.length ? '' : ' empty'), title: p.keys.length ? 'Drag a diamond to retime it. Double-click to add a keyframe.' : 'Double-click to add a keyframe here' });
+      p.keys.forEach(k => {
+        const sel = ui.kfSel && ui.kfSel.key === k;
+        const dm = h('button', { class: 'kf-key ease-' + k.ease + (sel ? ' sel' : ''), style: `left:${k.t / L * 100}%`, 'aria-label': `Point ${i + 1} keyframe at ${k.t.toFixed(2)} seconds`, title: `${k.t.toFixed(2)} s · ${KEY_EASES.find(e => e[0] === k.ease)[1]}` });
+        dm.addEventListener('pointerdown', e => {
+          e.stopPropagation(); e.preventDefault();
+          ui.kfSel = { id: p.id, key: k }; ui.sel = p.id; ui.gizmoOff = false;
+          const r = track.getBoundingClientRect(), x0 = e.clientX, t0 = k.t; let moved = false;
+          try { dm.setPointerCapture(e.pointerId); } catch { }
+          kfDragging = true;
+          const mv = ev => {
+            if (!moved && Math.abs(ev.clientX - x0) < 3) return; moved = true;
+            let t = t0 + (ev.clientX - x0) / r.width * L; t = ev.shiftKey ? Math.round(t) : t;
+            t = frameSnap(t);
+            if (p.keys.some(q => q !== k && Math.abs(q.t - t) < .5 / m.fps)) return;   // never stack two keys on one frame
+            k.t = t; p.keys.sort((a, b) => a.t - b.t); dm.style.left = (t / L * 100) + '%';
+            ui.time = t; applyPose(); updateTimeline(); requestRender(); drawOverlay(); syncKeyInspector();
+          };
+          const up = () => { kfDragging = false; dm.removeEventListener('pointermove', mv); dm.removeEventListener('pointerup', up); renderLayers(); buildInspectorIfStructural(); renderKeyDock(); commit(); };
+          dm.addEventListener('pointermove', mv); dm.addEventListener('pointerup', up);
+          ui.time = k.t; applyPose(); updateTimeline(); requestRender(); drawOverlay(); syncInspector();
+          dock_markSel(dm);
+        });
+        track.append(dm);
+      });
+      track.addEventListener('dblclick', e => {
+        const r = track.getBoundingClientRect(); setTime(frameSnap((e.clientX - r.left) / r.width * L));
+        ui.sel = p.id; addKeyNow(p); renderLayers(); drawOverlay();
+      });
+      const add = h('button', { class: 'btn ghost icon-btn sm kf-add', title: 'Add a keyframe at the playhead', 'aria-label': `Add a keyframe for point ${i + 1} at the playhead`, html: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 21 12 12 21 3 12z"/><path d="M12 9v6M9 12h6"/></svg>' });
+      add.onclick = () => { ui.sel = p.id; addKeyNow(p); renderLayers(); drawOverlay(); };
+      const label = h('div', { class: 'kf-label' + (p.id === ui.sel ? ' sel' : ''), onclick: () => selectPoint(p.id) },
+        h('span', { class: 'lnum mono' }, i + 1), h('span', { class: 'lsw', style: `background:${ptHex(p)}` }), h('span', { class: 'kf-name' }, `Point ${i + 1}`), h('span', { class: 'kf-count mono' }, p.keys.length || ''), add);
+      rows.append(h('div', { class: 'kf-row' + (p.id === ui.sel ? ' sel' : '') }, label, track));
+    });
+    if (!doc.points.length) rows.append(h('div', { class: 'empty' }, 'Add a point to keyframe it.'));
+    const lanes = h('div', { class: 'kf-lanes' }, head, rows, h('div', { class: 'kf-playhead', id: 'kfHead' }));
+    // click or drag on the ruler/tracks to move the playhead
+    lanes.addEventListener('pointerdown', e => {
+      if (e.target.closest('.kf-key, .kf-label, button')) return;
+      const tr = lanes.querySelector('.kf-ruler').getBoundingClientRect();
+      if (e.clientX < tr.left) return;
+      const go = ev => setTime(frameSnap((ev.clientX - tr.left) / tr.width * L));
+      go(e); try { lanes.setPointerCapture(e.pointerId); } catch { }
+      const up = () => { lanes.removeEventListener('pointermove', go); lanes.removeEventListener('pointerup', up); };
+      lanes.addEventListener('pointermove', go); lanes.addEventListener('pointerup', up);
+    });
+    const insp = h('div', { class: 'kf-insp', id: 'kfInsp' });
+    dock.append(lanes, insp);
+    rows.scrollTop = keepScroll;
+    renderKeyInspector(); updateKeyHead();
+  }
+  // mark a diamond selected without rebuilding the dock (rebuilding mid-drag would drop the pointer)
+  function dock_markSel(dm) {
+    document.querySelectorAll('#kfDock .kf-key.sel').forEach(x => x.classList.remove('sel')); dm.classList.add('sel');
+    document.querySelectorAll('#layerList .layer').forEach((li, j) => li.classList.toggle('sel', doc.points[j] && doc.points[j].id === ui.sel));
+    renderKeyInspector();
+  }
+  function updateKeyHead() {
+    const hd = $('#kfHead'); if (!hd) return;
+    const tr = hd.parentElement.querySelector('.kf-ruler'); if (!tr) return;
+    hd.style.left = (tr.offsetLeft + ui.time / doc.motion.loop * tr.offsetWidth) + 'px';
+  }
+  let syncKeyInspector = () => { }, kfDragging = false;
+  function renderKeyInspector() {
+    const box = $('#kfInsp'); if (!box) return; box.innerHTML = '';
+    const m = doc.motion, sel = ui.kfSel, p = sel && doc.points.find(q => q.id === sel.id), k = sel && sel.key;
+    if (!p || !k) {
+      syncKeyInspector = () => { };
+      box.append(h('div', { class: 'kf-insp-title' }, 'Keyframes'),
+        h('p', { class: 'kf-hint' }, 'Press ◆ on a point (or double-click its track) to set a keyframe at the playhead. Then move the playhead and move the point: with auto-key on, that sets the next keyframe. Click a diamond to set its easing.'),
+        kfCheck('Auto-key: moving a keyed point sets a keyframe', () => m.autoKey, v => { m.autoKey = v; commit(); }),
+        kfCheck('Loop back to the first keyframe (seamless)', () => m.keyLoop, v => { m.keyLoop = v; applyPose(); changed(); commit(); }));
+      return;
+    }
+    const i = doc.points.indexOf(p), idx = p.keys.indexOf(k);
+    const time = h('input', { type: 'number', class: 'kf-num mono', min: 0, max: (m.loop - 1 / m.fps).toFixed(3), step: (1 / m.fps).toFixed(3), 'aria-label': 'Keyframe time in seconds' });
+    time.value = k.t.toFixed(2);
+    time.addEventListener('change', () => {
+      const t = frameSnap(+time.value || 0);
+      if (p.keys.some(q => q !== k && Math.abs(q.t - t) < .5 / m.fps)) { toast('There is already a keyframe on that frame.'); time.value = k.t.toFixed(2); return; }
+      k.t = t; p.keys.sort((a, b) => a.t - b.t); setTime(t); renderKeyDock(); commit();
+    });
+    const ease = h('select', { class: 'sel-ctl', 'aria-label': 'Easing to the next keyframe' }, KEY_EASES.map(([v, l]) => h('option', { value: v }, l)));
+    ease.value = k.ease;
+    ease.addEventListener('change', () => { k.ease = ease.value; applyPose(); changed(); renderKeyDock(); commit(); });
+    const curve = h('div', { class: 'kf-curve', 'aria-hidden': 'true' });
+    const drawCurve = () => {
+      let d = ''; for (let j = 0; j <= 48; j++) { const u = j / 48, v = easeKey(k, u); d += (j ? 'L' : 'M') + (4 + u * 112).toFixed(1) + ',' + (56 - v * 40).toFixed(1); }
+      curve.innerHTML = `<svg viewBox="0 0 120 64" preserveAspectRatio="none"><path class="kf-grid" d="M4 56H116M4 16H116"/><path class="kf-line" d="${d}"/></svg>`;
+    };
+    drawCurve();
+    const rangeRow = (label, get, set, fmt) => {
+      const r = h('input', { type: 'range', class: 'rng', min: 0, max: 1, step: .01, 'aria-label': label }), v = h('span', { class: 'val mono' });
+      const up = () => { r.value = get(); v.textContent = fmt(get()); r.style.setProperty('--p', get() * 100 + '%'); };
+      r.addEventListener('input', () => { set(+r.value); up(); drawCurve(); applyPose(); requestRender(); drawOverlay(); });
+      r.addEventListener('change', () => commit());
+      up(); return h('div', { class: 'field' }, h('label', {}, label, v), r);
+    };
+    const showPad = ['smooth', 'in', 'out'].includes(k.ease), showDamp = k.ease === 'spring';
+    const nav = d => { const q = p.keys[idx + d]; if (!q) return; ui.kfSel = { id: p.id, key: q }; setTime(q.t); renderKeyDock(); };
+    box.append(...[
+      h('div', { class: 'kf-insp-title' }, h('span', { class: 'pt-sw', style: `background:${ptHex(p)}` }), `Point ${i + 1} · key ${idx + 1} of ${p.keys.length}`),
+      h('div', { class: 'field-row' }, h('label', {}, 'Time (s)'), time),
+      h('div', { class: 'field-row' }, h('label', {}, 'Ease out'), ease),
+      curve,
+      showPad ? rangeRow('Padding', () => k.pad, v => k.pad = v, v => Math.round(v * 100) + '%') : null,
+      showDamp ? rangeRow('Dampening', () => k.damp, v => k.damp = v, v => Math.round(v * 100) + '%') : null,
+      h('p', { class: 'kf-hint' }, { smooth: 'Eases out of this key and into the next. Padding sets how long it eases.', linear: 'Constant speed to the next key.', in: 'Starts slow, arrives fast.', out: 'Starts fast, settles into the next key.', spring: 'Overshoots the next key and settles. Dampening sets how quickly it settles.', bounce: 'Bounces into the next key.', hold: 'Stays put, then jumps to the next key.' }[k.ease]),
+      h('div', { class: 'kf-actions' },
+        h('button', { class: 'btn sm', disabled: idx > 0 ? null : true, onclick: () => nav(-1) }, '‹ Prev'),
+        h('button', { class: 'btn sm', disabled: idx < p.keys.length - 1 ? null : true, onclick: () => nav(1) }, 'Next ›'),
+        h('span', { class: 'grow' }),
+        h('button', { class: 'btn sm danger', onclick: () => deleteKey(p, k) }, 'Delete'))].filter(Boolean));
+    syncKeyInspector = () => { if (document.activeElement !== time) time.value = k.t.toFixed(2); };
+  }
+  function kfCheck(label, get, set) {
+    const inp = h('input', { type: 'checkbox' }); inp.checked = !!get();
+    inp.addEventListener('change', () => set(inp.checked));
+    return h('label', { class: 'check' }, h('span', { class: 'switch' }, inp, h('span')), label);
+  }
+  $('#kfDock').addEventListener('keydown', e => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && ui.kfSel && !e.target.matches('input, select, textarea')) {
+      const p = doc.points.find(q => q.id === ui.kfSel.id); if (p) { e.preventDefault(); e.stopPropagation(); deleteKey(p, ui.kfSel.key); }
+    }
+  });
 
   /* ── SVG preview (Vector mode) ── */
   let svgTimer, svgUrl = null;

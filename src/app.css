@@ -668,3 +668,67 @@ body.maker-on .app { visibility: hidden; }
 .wl-mesh-img { aspect-ratio: 16 / 9; border-radius: 5px; background: var(--s3) center / cover no-repeat; box-shadow: 0 0 0 1px rgb(0 0 0 / .08) inset; display: grid; place-items: center; font-size: 12px; color: var(--fg3); }
 .wl-mesh.blank .wl-mesh-img, .wl-mesh.more .wl-mesh-img { background: transparent; border: var(--b) dashed var(--line2); box-shadow: none; }
 .wl-mesh.more .wl-mesh-img { color: var(--accent); font-weight: 600; }
+
+/* v1.10 · layer list: room for eight rows, scrolls past that, so the panel never jumps */
+#layerList { height: calc(8 * 36px + 7 * 2px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; position: relative; }
+#layerList .empty { padding: 10px 6px; }
+.canvas-row .canvas-layer { margin-top: 2px; }
+/* transform gizmo fades when you click off the point; the numbered handles stay */
+.ov-gizmo { transition: opacity .22s var(--ease, ease); }
+#overlay.gz-off .ov-gizmo { opacity: 0; pointer-events: none; }
+
+/* v1.10 · keyframe timeline (docked under the canvas in Motion mode) */
+.timeline { flex-wrap: wrap; row-gap: 8px; }
+.tl-keys[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.kf-dock { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 10px; height: 232px; border-top: var(--b) solid var(--line); padding-top: 8px; outline: none; }
+.kf-lanes { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; user-select: none; }
+.kf-row { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; min-height: 30px; }
+.kf-row.sel .kf-track { background: color-mix(in oklch, var(--accent) 10%, var(--s2)); }
+.kf-headrow { min-height: 22px; position: sticky; top: 0; }
+.kf-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2px; }
+.kf-label { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 4px; height: 28px; border-radius: var(--r-ctl); cursor: pointer; min-width: 0; }
+.kf-label:hover { background: var(--hover); }
+.kf-label.sel { color: var(--accent); }
+.kf-label .lsw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px var(--line) inset; }
+.kf-label .lnum { font-size: 10.5px; color: var(--fg3); width: 14px; text-align: right; flex: none; }
+.kf-name { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kf-count { font-size: 10.5px; color: var(--fg3); }
+.kf-add { width: 24px; height: 24px; flex: none; }
+.kf-title { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--fg3); cursor: default; }
+.kf-title:hover { background: transparent; }
+.kf-ruler { position: relative; height: 22px; border-bottom: var(--b) solid var(--line); cursor: ew-resize; margin: 0 8px; }
+.kf-tick { position: absolute; bottom: 3px; transform: translateX(-50%); font: 10px/1 var(--mono, ui-monospace, monospace); color: var(--fg3); white-space: nowrap; }
+.kf-tick:first-child { transform: none; }
+.kf-tick:last-child:not(:first-child) { transform: translateX(-100%); }
+.kf-tick::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 1px; height: 4px; background: var(--line2); }
+.kf-track { position: relative; height: 26px; border-radius: 6px; background: var(--s2); margin: 0 8px; cursor: ew-resize; }
+.kf-track.empty { background: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in oklch, var(--fg3) 12%, transparent) 6px 7px); }
+.kf-key { position: absolute; top: 50%; width: 12px; height: 12px; padding: 0; border: 1.5px solid var(--s1); background: var(--fg2); transform: translate(-50%, -50%) rotate(45deg); border-radius: 2px; cursor: grab; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.kf-key:hover { background: var(--fg1, var(--fg)); }
+.kf-key.sel { background: var(--accent); width: 14px; height: 14px; }
+.kf-key.ease-hold { border-radius: 0; }
+.kf-key.ease-linear { border-radius: 0; transform: translate(-50%, -50%) rotate(45deg) scale(.85); }
+.kf-key.ease-spring, .kf-key.ease-bounce { border-radius: 50% 2px 50% 2px; }
+.kf-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 30%, transparent); }
+.kf-playhead::before { content: ""; position: absolute; top: 0; left: -4px; width: 10px; height: 8px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.kf-insp { min-height: 0; overflow-y: auto; border-left: var(--b) solid var(--line); padding: 0 2px 0 12px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
+.kf-insp-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.kf-insp .pt-sw { width: 12px; height: 12px; border-radius: 3px; }
+.kf-hint { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--fg3); }
+.kf-num { width: 100%; height: 28px; border-radius: var(--r-ctl); border: var(--b) solid var(--line2); background: var(--s2); color: inherit; padding: 0 8px; font-size: 12px; }
+.kf-curve { height: 64px; border-radius: 8px; background: var(--s2); }
+.kf-curve svg { width: 100%; height: 100%; display: block; }
+.kf-curve .kf-grid { stroke: var(--line2); stroke-width: 1; stroke-dasharray: 2 3; fill: none; vector-effect: non-scaling-stroke; }
+.kf-curve .kf-line { stroke: var(--accent); stroke-width: 2; fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.kf-insp .field label { display: flex; justify-content: space-between; }
+.kf-actions { display: flex; gap: 6px; align-items: center; }
+.kf-pt-row { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .kf-dock { grid-template-columns: minmax(0, 1fr); height: auto; max-height: 22dvh; overflow-y: auto; }
+  .kf-lanes { height: 128px; flex: none; }
+  .kf-insp { border-left: 0; border-top: var(--b) solid var(--line); padding: 8px 0 0; overflow: visible; }
+  .kf-row { grid-template-columns: 74px minmax(0, 1fr); }
+  .kf-name, .kf-count { display: none; }
+  .kf-title { visibility: hidden; }
+  .kf-track, .kf-ruler { margin: 0 6px; }
+}

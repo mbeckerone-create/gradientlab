@@ -44,6 +44,7 @@
           <button id="btnAddPt" class="btn ghost icon-btn sm" title="Add point" aria-label="Add point"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
         <ol id="layerList" class="layers"></ol>
+        <ol id="canvasRow" class="layers canvas-row" aria-label="Canvas"></ol>
       </div>
       <div id="leftDyn"></div>
     </div>
@@ -70,6 +71,8 @@
     <input type="range" class="rng" id="scrub" min="0" max="1000" value="0" aria-label="Timeline">
     <span class="tl-time mono" id="tlTime">00:00 / 01:00</span>
     <span class="tl-meta mono hide-narrow" id="tlMeta">30 fps · loop</span>
+    <button class="btn sm ghost tl-keys" id="btnKeys" aria-pressed="false" title="Keyframe timeline"><svg class="i" viewBox="0 0 24 24"><path d="M12 4 20 12 12 20 4 12z"/></svg><span class="lbl">Keyframes</span></button>
+    <div class="kf-dock" id="kfDock" tabindex="-1" hidden></div>
   </footer>
 </div>
 <div class="welcome" id="welcome" role="dialog" aria-label="Welcome" hidden></div>

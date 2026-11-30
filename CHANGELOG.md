@@ -8,6 +8,24 @@ Gradient Lab uses [semantic versioning](https://semver.org): **major.minor.patch
 
 The version lives in `VERSION`. `bash build.sh` stamps it into the app, which shows it in Settings. To start a new version, run `bash tools/bump.sh patch|minor|major` and then fill in its notes below.
 
+## 1.10.0 · 2026-11-29
+
+- **Keyframe timeline (Motion mode):**
+  - Open it with Keyframes in the timeline bar or in the Motion tab. It shows a row per point, a ruler and a playhead.
+  - ◆ (or double-clicking a track) sets a keyframe at the playhead. With auto-key on, moving a keyed point on the canvas or in Transform sets the next one.
+  - Keyframes hold position, size, rotation and opacity. Drag a diamond to retime it (Shift snaps to whole seconds); Delete removes the selected one.
+  - Each keyframe has its own ease to the next: Smooth, Linear, Ease in, Ease out, Spring, Bounce or Hold. Padding sets how long Smooth and the eases take, and Dampening sets how fast Spring settles. A small curve previews the ease.
+  - Loop back to the first keyframe keeps the clip seamless.
+  - Outside Motion, moving a keyed point moves its whole animation.
+- **New movements:** Wander, Breathe, Wave, Orbit and Spin, plus a Speed setting (1–4 cycles per clip). They all stay seamless.
+- **Loop is now Clip:** the slider reads Clip length.
+- **Layers list:** room for eight rows, then it scrolls, so the panel no longer jumps while you drag the Points slider.
+  - Adding points selects the newest, which is the bottom layer.
+  - Removing the selected point selects the new bottom layer.
+  - Canvas stays pinned under the list.
+- **Grips on all four sides:** width on the left and right, height on the top and bottom. Each resizes around the centre.
+- **Click off to hide the transform:** clicking empty canvas fades the outline and grips but keeps the numbered handles. Clicking a layer or a handle brings them back.
+
 ## 1.9.1 · 2026-11-29
 
 - The main menu's mesh picker has six tiles: Circle, Linear, Diagonal, Horizontal, Blank canvas and Mesh Library.
